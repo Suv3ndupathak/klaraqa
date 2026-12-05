@@ -1,0 +1,47 @@
+name: 'KlaraQA — Pre-Launch QA & EU Accessibility (EAA) Scanner'
+description: 'Run automated EAA/WCAG 2.1 AA, ePrivacy pre-consent, security header, runtime error, and broken-link checks with an HTML sign-off report.'
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  url:
+    description: 'Target URL to scan (e.g., https://staging.example.com)'
+    required: true
+  client:
+    description: 'Client or project name shown on the sign-off report'
+    required: false
+    default: ''
+  out:
+    description: 'Output path for the generated HTML sign-off report'
+    required: false
+    default: 'reports/klaraqa-report.html'
+  timeout:
+    description: 'Navigation timeout in milliseconds'
+    required: false
+    default: '30000'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Install KlaraQA dependencies
+      shell: bash
+      run: |
+        cd "${{ github.action_path }}"
+        npm ci
+        npm run build
+        npx playwright install chromium
+
+    - name: Run KlaraQA scan
+      shell: bash
+      run: |
+        CLIENT_ARG=""
+        if [ -n "${{ inputs.client }}" ]; then
+          CLIENT_ARG="--client \"${{ inputs.client }}\""
+        fi
+        eval node "${{ github.action_path }}/dist/cli.js" scan "${{ inputs.url }}" --out "${{ inputs.out }}" --timeout "${{ inputs.timeout }}" --json $CLIENT_ARG

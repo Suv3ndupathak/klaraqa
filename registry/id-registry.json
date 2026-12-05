@@ -9,7 +9,8 @@
       { "id": "MOD-RPT-001", "path": "src/report.ts", "description": "Self-contained HTML sign-off report generator" },
       { "id": "MOD-CLI-001", "path": "src/cli.ts", "description": "CLI entrypoint (klaraqa scan)" },
       { "id": "MOD-IDX-001", "path": "src/index.ts", "description": "Public library exports" },
-      { "id": "MOD-SRV-001", "path": "src/server.ts", "description": "Local web studio HTTP server and UI" }
+      { "id": "MOD-SRV-001", "path": "src/server.ts", "description": "Local web studio HTTP server and UI" },
+      { "id": "MOD-ACT-001", "path": "action.yml", "description": "Reusable GitHub Action for PR/CI pre-launch scans" }
     ],
     "apiEndpoints": [
       { "id": "API-SCAN-001", "method": "POST", "path": "/api/scan", "description": "Run Playwright + axe-core scan and return HTML sign-off report" }

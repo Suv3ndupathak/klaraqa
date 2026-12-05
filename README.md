@@ -46,5 +46,30 @@ node dist/cli.js scan https://example.com --out reports/report.html --json
 
 ---
 
+## Use as a GitHub Action (CI/CD)
+
+Add KlaraQA to any repository to run pre-launch QA & EAA checks automatically:
+
+```yaml
+- name: Run KlaraQA Pre-Launch Scan
+  uses: Suv3ndupathak/klaraqa@main
+  with:
+    url: https://your-staging-site.com
+    client: "Acme GmbH"
+    out: reports/klaraqa-report.html
+```
+
+---
+
+## Local Web Studio
+
+```bash
+npm run build
+npm run serve
+# Open http://localhost:3000
+```
+
+---
+
 ## License
 MIT © 2026 Suvendu Pathak
