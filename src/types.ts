@@ -26,6 +26,29 @@ export interface BrokenImage {
   alt: string;
 }
 
+export interface BrokenLink {
+  url: string;
+  text: string;
+  status: number | 'TIMEOUT_OR_ERROR';
+}
+
+export interface PreConsentCookie {
+  name: string;
+  domain: string;
+  isThirdParty: boolean;
+}
+
+export interface PreConsentTracker {
+  category: 'Analytics / Ads' | 'External Font CDN' | 'Social / Pixel';
+  host: string;
+  url: string;
+}
+
+export interface EPrivacyChecks {
+  cookiesBeforeConsent: PreConsentCookie[];
+  thirdPartyTrackers: PreConsentTracker[];
+}
+
 export interface SeoAndMetaChecks {
   title: string;
   hasTitle: boolean;
@@ -61,6 +84,9 @@ export interface ScanResult {
   pageErrors: string[];
   networkFailures: NetworkFailure[];
   brokenImages: BrokenImage[];
+  brokenLinks: BrokenLink[];
+  linksChecked: number;
+  ePrivacy: EPrivacyChecks;
   seoMeta: SeoAndMetaChecks;
   screenshots: {
     desktopBase64: string;

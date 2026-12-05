@@ -97,6 +97,56 @@ export function generateHtmlReport(result: ScanResult): string {
           .map((e, idx) => `<li><code>FND-RUN-${padId(idx + 1)}</code> &mdash; <code>${escapeHtml(e)}</code></li>`)
           .join('')}</ul>`;
 
+  const brokenLinksHtml =
+    result.brokenLinks.length === 0
+      ? `<div class="empty-pass">All ${result.linksChecked} checked hyperlink(s) responded cleanly (no dead 4xx/5xx links).</div>`
+      : `<table class="data-table">
+          <thead><tr><th>Finding ID</th><th>Status</th><th>Link Text</th><th>URL</th></tr></thead>
+          <tbody>
+            ${result.brokenLinks
+              .map(
+                (bl, idx) =>
+                  `<tr><td><code>FND-LNK-${padId(idx + 1)}</code></td><td><span class="badge badge-critical">${bl.status}</span></td><td>${escapeHtml(bl.text)}</td><td class="break-all">${escapeHtml(bl.url)}</td></tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>`;
+
+  const ePrivacyHtml =
+    result.ePrivacy.thirdPartyTrackers.length === 0 && result.ePrivacy.cookiesBeforeConsent.length === 0
+      ? `<div class="empty-pass">No cookies or known third-party trackers/CDN fonts fired prior to user consent.</div>`
+      : `
+        ${
+          result.ePrivacy.thirdPartyTrackers.length > 0
+            ? `<table class="data-table" style="margin-bottom: 14px;">
+                <thead><tr><th>Finding ID</th><th>Category</th><th>Host</th><th>Sample Request URL</th></tr></thead>
+                <tbody>
+                  ${result.ePrivacy.thirdPartyTrackers
+                    .map(
+                      (t, idx) =>
+                        `<tr><td><code>FND-EPRV-${padId(idx + 1)}</code></td><td><span class="badge badge-serious">${escapeHtml(t.category)}</span></td><td>${escapeHtml(t.host)}</td><td class="break-all">${escapeHtml(t.url)}</td></tr>`
+                    )
+                    .join('')}
+                </tbody>
+              </table>`
+            : `<div class="empty-pass" style="margin-bottom: 12px;">No known third-party analytics/ad trackers or external font CDNs detected before consent.</div>`
+        }
+        ${
+          result.ePrivacy.cookiesBeforeConsent.length > 0
+            ? `<table class="data-table">
+                <thead><tr><th>Cookie Name (Set Before Consent)</th><th>Domain</th><th>Party</th></tr></thead>
+                <tbody>
+                  ${result.ePrivacy.cookiesBeforeConsent
+                    .map(
+                      (c) =>
+                        `<tr><td><code>${escapeHtml(c.name)}</code></td><td>${escapeHtml(c.domain)}</td><td><span class="badge ${c.isThirdParty ? 'badge-critical' : 'badge-moderate'}">${c.isThirdParty ? 'THIRD-PARTY' : 'FIRST-PARTY (VERIFY ESSENTIAL)'}</span></td></tr>`
+                    )
+                    .join('')}
+                </tbody>
+              </table>`
+            : ''
+        }`;
+
   const metaAllPass =
     result.seoMeta.hasTitle &&
     result.seoMeta.hasMetaDescription &&
@@ -131,6 +181,25 @@ export function generateHtmlReport(result: ScanResult): string {
       standard: 'Visual Asset Integrity',
       status: result.brokenImages.length === 0 ? 'PASS' : 'FAIL',
       evidence: `${result.brokenImages.length} broken image(s)`,
+    },
+    {
+      req: 'REQ-SEC-001',
+      tc: 'TC-QA-004',
+      standard: 'Hyperlink Integrity',
+      status: result.brokenLinks.length === 0 ? 'PASS' : 'FAIL',
+      evidence: `${result.brokenLinks.length} broken link(s) out of ${result.linksChecked} checked`,
+    },
+    {
+      req: 'REQ-EPRV-001',
+      tc: 'TC-EPRV-001',
+      standard: 'ePrivacy Pre-Consent Cookies & Trackers',
+      status:
+        result.ePrivacy.thirdPartyTrackers.length > 0
+          ? 'FAIL'
+          : result.ePrivacy.cookiesBeforeConsent.length > 0
+            ? 'NEEDS HUMAN REVIEW'
+            : 'PASS',
+      evidence: `${result.ePrivacy.thirdPartyTrackers.length} pre-consent tracker/CDN host(s), ${result.ePrivacy.cookiesBeforeConsent.length} cookie(s) before consent`,
     },
     {
       req: 'REQ-A11Y-002',
@@ -288,7 +357,13 @@ export function generateHtmlReport(result: ScanResult): string {
       <h2>4. Network Failures (4xx / 5xx)</h2>
       ${networkHtml}
 
-      <h2>5. Launch Essentials (SEO &amp; Mobile Meta)</h2>
+      <h2>5. Broken Hyperlinks (${result.linksChecked} Checked)</h2>
+      ${brokenLinksHtml}
+
+      <h2>6. ePrivacy Pre-Consent Cookies &amp; Third-Party Trackers</h2>
+      ${ePrivacyHtml}
+
+      <h2>7. Launch Essentials (SEO &amp; Mobile Meta)</h2>
       <div class="meta-grid">
         <div class="meta-item"><strong>Title Tag:</strong> ${result.seoMeta.hasTitle ? escapeHtml(result.seoMeta.title) : 'Missing'}</div>
         <div class="meta-item"><strong>Meta Description:</strong> ${result.seoMeta.hasMetaDescription ? 'Present' : 'Missing'}</div>
@@ -296,7 +371,7 @@ export function generateHtmlReport(result: ScanResult): string {
         <div class="meta-item"><strong>Mobile Viewport Meta:</strong> ${result.seoMeta.hasViewportMeta ? 'Present' : 'Missing'}</div>
       </div>
 
-      <h2>6. Visual Verification (Desktop &amp; Mobile)</h2>
+      <h2>8. Visual Verification (Desktop &amp; Mobile)</h2>
       <div class="screenshots">
         <div class="shot-box">
           <div class="shot-title">Desktop (1440 &times; 900)</div>
@@ -308,7 +383,7 @@ export function generateHtmlReport(result: ScanResult): string {
         </div>
       </div>
 
-      <h2>7. Formal Sign-Off</h2>
+      <h2>9. Formal Sign-Off</h2>
       <div class="signoff-box">
         <div class="signoff-field"><strong>Disposition</strong>${disposition}</div>
         <div class="signoff-field"><strong>Approver</strong>_______________________</div>

@@ -3,12 +3,64 @@ import AxeBuilder from '@axe-core/playwright';
 import {
   AccessibilityViolation,
   BrokenImage,
+  BrokenLink,
+  EPrivacyChecks,
   ImpactLevel,
   NetworkFailure,
+  PreConsentCookie,
+  PreConsentTracker,
   ScanOptions,
   ScanResult,
   SeoAndMetaChecks,
 } from './types';
+
+const TRACKER_PATTERNS: { pattern: RegExp; category: PreConsentTracker['category'] }[] = [
+  { pattern: /google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com/i, category: 'Analytics / Ads' },
+  { pattern: /hotjar\.com|clarity\.ms|segment\.io|mixpanel\.com|amplitude\.com|plausible\.io/i, category: 'Analytics / Ads' },
+  { pattern: /connect\.facebook\.net|facebook\.com\/tr|snap\.licdn\.com|analytics\.tiktok\.com/i, category: 'Social / Pixel' },
+  { pattern: /fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net/i, category: 'External Font CDN' },
+];
+
+function getRootDomain(hostname: string): string {
+  const parts = hostname.toLowerCase().split('.');
+  return parts.length >= 2 ? parts.slice(-2).join('.') : hostname.toLowerCase();
+}
+
+async function checkBrokenLinks(
+  links: { url: string; text: string }[]
+): Promise<{ brokenLinks: BrokenLink[]; linksChecked: number }> {
+  const uniqueMap = new Map<string, string>();
+  for (const link of links) {
+    if (!uniqueMap.has(link.url) && uniqueMap.size < 25) {
+      uniqueMap.set(link.url, link.text);
+    }
+  }
+
+  const entries = Array.from(uniqueMap.entries());
+  const brokenLinks: BrokenLink[] = [];
+
+  await Promise.all(
+    entries.map(async ([url, text]) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        let res = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: controller.signal });
+        if (res.status === 405 || res.status === 403) {
+          res = await fetch(url, { method: 'GET', redirect: 'follow', signal: controller.signal });
+        }
+        if (res.status >= 400) {
+          brokenLinks.push({ url, text, status: res.status });
+        }
+      } catch {
+        brokenLinks.push({ url, text, status: 'TIMEOUT_OR_ERROR' });
+      } finally {
+        clearTimeout(timer);
+      }
+    })
+  );
+
+  return { brokenLinks, linksChecked: entries.length };
+}
 
 function computeScore(params: {
   critical: number;
@@ -19,6 +71,8 @@ function computeScore(params: {
   pageErrors: number;
   networkFailures: number;
   brokenImages: number;
+  brokenLinks: number;
+  preConsentTrackers: number;
   seoMeta: SeoAndMetaChecks;
 }): { score: number; status: 'PASS' | 'NEEDS_ATTENTION' | 'FAIL' } {
   let score = 100;
@@ -31,6 +85,8 @@ function computeScore(params: {
   score -= params.consoleErrors * 4;
   score -= params.networkFailures * 5;
   score -= params.brokenImages * 4;
+  score -= params.brokenLinks * 4;
+  score -= Math.min(params.preConsentTrackers * 5, 15);
 
   if (!params.seoMeta.hasTitle) score -= 5;
   if (!params.seoMeta.hasMetaDescription) score -= 3;
@@ -42,7 +98,13 @@ function computeScore(params: {
   let status: 'PASS' | 'NEEDS_ATTENTION' | 'FAIL' = 'PASS';
   if (score < 60 || params.critical > 0 || params.pageErrors > 0) {
     status = 'FAIL';
-  } else if (score < 85 || params.serious > 0 || params.networkFailures > 0) {
+  } else if (
+    score < 85 ||
+    params.serious > 0 ||
+    params.networkFailures > 0 ||
+    params.brokenLinks > 0 ||
+    params.preConsentTrackers > 0
+  ) {
     status = 'NEEDS_ATTENTION';
   }
 
@@ -53,15 +115,17 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
   const timeoutMs = options.timeoutMs ?? 30000;
   const parsedUrl = new URL(options.url);
   const clientName = options.clientName?.trim() || parsedUrl.hostname;
+  const siteRootDomain = getRootDomain(parsedUrl.hostname);
 
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   const networkFailures: NetworkFailure[] = [];
+  const trackerMap = new Map<string, PreConsentTracker>();
 
   const browser = await chromium.launch({ headless: true });
 
   try {
-    // 1. Desktop context (1440x900)
+    // 1. Desktop context (1440x900) — fresh profile with zero prior consent
     const desktopContext = await browser.newContext({
       viewport: { width: 1440, height: 900 },
     });
@@ -75,6 +139,23 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
 
     page.on('pageerror', (err) => {
       pageErrors.push(err.message);
+    });
+
+    page.on('request', (req) => {
+      const reqUrl = req.url();
+      for (const { pattern, category } of TRACKER_PATTERNS) {
+        if (pattern.test(reqUrl)) {
+          try {
+            const host = new URL(reqUrl).hostname;
+            if (!trackerMap.has(host)) {
+              trackerMap.set(host, { category, host, url: reqUrl });
+            }
+          } catch {
+            // ignore malformed URL
+          }
+          break;
+        }
+      }
     });
 
     page.on('response', (res) => {
@@ -97,7 +178,23 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
     const finalUrl = page.url();
     const httpStatus = response ? response.status() : null;
 
-    // 2. Run axe-core for EU Accessibility Act (EN 301 549 / WCAG 2.1 AA)
+    // 2. ePrivacy check: cookies set BEFORE any user consent click
+    const rawCookies = await desktopContext.cookies();
+    const cookiesBeforeConsent: PreConsentCookie[] = rawCookies.map((c) => {
+      const cleanDomain = c.domain.replace(/^\./, '');
+      return {
+        name: c.name,
+        domain: cleanDomain,
+        isThirdParty: getRootDomain(cleanDomain) !== siteRootDomain,
+      };
+    });
+
+    const ePrivacy: EPrivacyChecks = {
+      cookiesBeforeConsent,
+      thirdPartyTrackers: Array.from(trackerMap.values()),
+    };
+
+    // 3. Run axe-core for EU Accessibility Act (EN 301 549 / WCAG 2.1 AA)
     const axeResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
@@ -123,7 +220,7 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
       };
     });
 
-    // 3. Broken images & SEO/Meta checks
+    // 4. Broken images, hyperlinks & SEO/Meta checks
     const brokenImages: BrokenImage[] = await page.evaluate(() => {
       const imgs = Array.from(document.querySelectorAll('img'));
       return imgs
@@ -133,6 +230,17 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
           alt: img.getAttribute('alt') || '',
         }));
     });
+
+    const pageLinks: { url: string; text: string }[] = await page.evaluate(() => {
+      return Array.from(document.querySelectorAll('a[href]'))
+        .map((a) => ({
+          url: (a as HTMLAnchorElement).href,
+          text: (a.textContent || '').trim().slice(0, 60) || '(no text)',
+        }))
+        .filter((l) => /^https?:\/\//i.test(l.url));
+    });
+
+    const { brokenLinks, linksChecked } = await checkBrokenLinks(pageLinks);
 
     const seoMeta: SeoAndMetaChecks = await page.evaluate(() => {
       const title = document.title?.trim() || '';
@@ -151,12 +259,12 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
       };
     });
 
-    // 4. Desktop screenshot
+    // 5. Desktop screenshot
     const desktopBuffer = await page.screenshot({ fullPage: false, type: 'png' });
     const desktopBase64 = desktopBuffer.toString('base64');
     await desktopContext.close();
 
-    // 5. Mobile context (390x844 — iPhone 14 viewport)
+    // 6. Mobile context (390x844)
     const mobileContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
       isMobile: true,
@@ -177,6 +285,8 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
       pageErrors: pageErrors.length,
       networkFailures: networkFailures.length,
       brokenImages: brokenImages.length,
+      brokenLinks: brokenLinks.length,
+      preConsentTrackers: ePrivacy.thirdPartyTrackers.length,
       seoMeta,
     });
 
@@ -199,6 +309,9 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
       pageErrors,
       networkFailures,
       brokenImages,
+      brokenLinks,
+      linksChecked,
+      ePrivacy,
       seoMeta,
       screenshots: {
         desktopBase64,

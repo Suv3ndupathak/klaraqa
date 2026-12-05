@@ -8,14 +8,20 @@
       { "id": "MOD-SCAN-001", "path": "src/scanner.ts", "description": "Playwright + axe-core EAA/QA scanner engine" },
       { "id": "MOD-RPT-001", "path": "src/report.ts", "description": "Self-contained HTML sign-off report generator" },
       { "id": "MOD-CLI-001", "path": "src/cli.ts", "description": "CLI entrypoint (klaraqa scan)" },
-      { "id": "MOD-IDX-001", "path": "src/index.ts", "description": "Public library exports" }
+      { "id": "MOD-IDX-001", "path": "src/index.ts", "description": "Public library exports" },
+      { "id": "MOD-SRV-001", "path": "src/server.ts", "description": "Local web studio HTTP server and UI" }
+    ],
+    "apiEndpoints": [
+      { "id": "API-SCAN-001", "method": "POST", "path": "/api/scan", "description": "Run Playwright + axe-core scan and return HTML sign-off report" }
     ],
     "testCases": [
       { "id": "TC-A11Y-001", "requirementId": "REQ-A11Y-001", "standard": "EAA / EN 301 549 / WCAG 2.1 AA", "description": "Automated axe-core WCAG 2.1 Level AA scan" },
       { "id": "TC-QA-001", "requirementId": "REQ-SEC-001", "standard": "Runtime Stability", "description": "Console error and uncaught JS exception check" },
       { "id": "TC-QA-002", "requirementId": "REQ-SEC-001", "standard": "Network Integrity", "description": "HTTP 4xx/5xx failed network request check" },
       { "id": "TC-QA-003", "requirementId": "REQ-A11Y-002", "standard": "Asset Integrity", "description": "Broken image detection" },
-      { "id": "TC-SEO-001", "requirementId": "REQ-A11Y-002", "standard": "Launch & Mobile Meta", "description": "Title, meta description, html lang, and viewport check" }
+      { "id": "TC-QA-004", "requirementId": "REQ-SEC-001", "standard": "Link Integrity", "description": "Broken hyperlink (4xx/5xx) detection on page" },
+      { "id": "TC-SEO-001", "requirementId": "REQ-A11Y-002", "standard": "Launch & Mobile Meta", "description": "Title, meta description, html lang, and viewport check" },
+      { "id": "TC-EPRV-001", "requirementId": "REQ-EPRV-001", "standard": "ePrivacy Directive (2002/58/EC)", "description": "Pre-consent cookie and third-party tracker/CDN font detection" }
     ]
   },
   "retired": []
