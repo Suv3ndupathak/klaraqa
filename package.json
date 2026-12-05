@@ -9,6 +9,8 @@
   },
   "scripts": {
     "build": "tsc",
+    "test": "npm run build && node --test test/klaraqa.test.js",
+    "sbom": "npm sbom --sbom-format cyclonedx > sbom.cdx.json",
     "dev": "tsx src/cli.ts",
     "scan": "tsx src/cli.ts scan",
     "serve": "node dist/server.js",

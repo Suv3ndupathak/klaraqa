@@ -121,7 +121,7 @@ const EU_TLDS = new Set([
   'cz', 'gr', 'hu', 'ro', 'sk', 'bg', 'hr', 'lt', 'lv', 'ee', 'si', 'lu', 'cy', 'mt',
 ]);
 
-function detectDomainRegionMismatch(hostname: string, selected: RegionCode): string | undefined {
+export function detectDomainRegionMismatch(hostname: string, selected: RegionCode): string | undefined {
   const lower = hostname.toLowerCase();
   const tld = lower.split('.').pop() || '';
   let detected: RegionCode | null = null;
@@ -172,6 +172,11 @@ async function checkBrokenLinks(
 
   await Promise.all(
     entries.map(async ([url, text]) => {
+      try {
+        await assertSafePublicUrl(url);
+      } catch {
+        return; // skip internal/private links safely
+      }
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 5000);
       try {
@@ -193,7 +198,7 @@ async function checkBrokenLinks(
   return { brokenLinks, linksChecked: entries.length };
 }
 
-function computeScore(params: {
+export function computeScore(params: {
   critical: number;
   serious: number;
   moderate: number;
@@ -267,7 +272,7 @@ function isPrivateOrBlockedIp(ip: string): boolean {
   return true;
 }
 
-async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
+export async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -359,10 +364,19 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
     });
 
     const startTime = Date.now();
-    const response = await page.goto(options.url, {
-      waitUntil: 'networkidle',
-      timeout: timeoutMs,
-    });
+    let response;
+    try {
+      response = await page.goto(options.url, {
+        waitUntil: 'networkidle',
+        timeout: Math.min(timeoutMs, 15000),
+      });
+    } catch {
+      response = await page.goto(options.url, {
+        waitUntil: 'domcontentloaded',
+        timeout: timeoutMs,
+      });
+      await page.waitForTimeout(1500);
+    }
     const loadTimeMs = Date.now() - startTime;
     const finalUrl = page.url();
     const httpStatus = response ? response.status() : null;

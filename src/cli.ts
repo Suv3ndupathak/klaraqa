@@ -21,8 +21,9 @@ program
   .option('-r, --region <code>', 'Target compliance region (EU, DE, FR, UK, US, AU, CA, JP, SG)', 'EU')
   .option('--json', 'Also save raw JSON results alongside the HTML report', false)
   .option('-p, --max-pages <n>', 'Maximum internal pages to crawl (1-5)', '1')
+  .option('--fail-on <blocker|major|never>', 'CI exit code failure threshold', 'blocker')
   .option('-t, --timeout <ms>', 'Navigation timeout in milliseconds', '30000')
-  .action(async (url: string, opts: { out: string; client?: string; region: string; json: boolean; maxPages: string; timeout: string }) => {
+  .action(async (url: string, opts: { out: string; client?: string; region: string; json: boolean; maxPages: string; failOn: string; timeout: string }) => {
     try {
       const normalizedUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
       const regionUpper = opts.region.toUpperCase() as RegionCode;
@@ -55,7 +56,10 @@ program
       console.log(`  - Broken Images:       ${result.brokenImages.length}`);
       console.log(`\n[KlaraQA] HTML Sign-Off Report saved: ${outPath}\n`);
 
-      if (result.status === 'FAIL') {
+      const failOn = opts.failOn.toLowerCase();
+      if (failOn === 'blocker' && result.status === 'FAIL') {
+        process.exitCode = 1;
+      } else if (failOn === 'major' && (result.status === 'FAIL' || result.status === 'NEEDS_ATTENTION')) {
         process.exitCode = 1;
       }
     } catch (err) {
