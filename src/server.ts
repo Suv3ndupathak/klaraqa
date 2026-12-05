@@ -23,8 +23,8 @@ const LANDING_HTML = `<!DOCTYPE html>
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 28px; }
     .field { margin-bottom: 18px; }
     label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; color: #e2e8f0; }
-    input { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 15px; }
-    input:focus { outline: 2px solid #38bdf8; outline-offset: 1px; border-color: #38bdf8; }
+    input, select { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 15px; }
+    input:focus, select:focus { outline: 2px solid #38bdf8; outline-offset: 1px; border-color: #38bdf8; }
     button { width: 100%; padding: 14px; border: none; border-radius: 8px; background: #0284c7; color: #ffffff; font-size: 16px; font-weight: 700; cursor: pointer; }
     button:hover { background: #0369a1; }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -56,6 +56,14 @@ const LANDING_HTML = `<!DOCTYPE html>
       <div class="field">
         <label for="clientInput">Client / Project Name (optional)</label>
         <input id="clientInput" name="clientName" type="text" placeholder="e.g. Acme GmbH" />
+      </div>
+      <div class="field">
+        <label for="maxPagesInput">Pages to Scan</label>
+        <select id="maxPagesInput" name="maxPages">
+          <option value="1" selected>1 page (Fast single-URL scan)</option>
+          <option value="3">Up to 3 internal pages</option>
+          <option value="5">Up to 5 internal pages</option>
+        </select>
       </div>
       <button id="scanBtn" type="submit">Run Pre-Launch Scan</button>
       <div id="statusMsg" class="status" role="status" aria-live="polite"></div>
@@ -89,6 +97,7 @@ const LANDING_HTML = `<!DOCTYPE html>
       e.preventDefault();
       const url = document.getElementById('urlInput').value.trim();
       const clientName = document.getElementById('clientInput').value.trim();
+      const maxPages = Number(document.getElementById('maxPagesInput').value) || 1;
 
       scanBtn.disabled = true;
       statusMsg.className = 'status';
@@ -100,7 +109,7 @@ const LANDING_HTML = `<!DOCTYPE html>
         const res = await fetch('/api/scan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url, clientName })
+          body: JSON.stringify({ url, clientName, maxPages })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Scan failed');
@@ -154,7 +163,7 @@ const server = http.createServer(async (req, res) => {
     });
     req.on('end', async () => {
       try {
-        const parsed = JSON.parse(body || '{}') as { url?: string; clientName?: string };
+        const parsed = JSON.parse(body || '{}') as { url?: string; clientName?: string; maxPages?: number };
         if (!parsed.url) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Missing required field: url' }));
@@ -164,6 +173,7 @@ const server = http.createServer(async (req, res) => {
         const result = await runScan({
           url: normalizedUrl,
           clientName: parsed.clientName,
+          maxPages: parsed.maxPages,
         });
         const html = generateHtmlReport(result);
 

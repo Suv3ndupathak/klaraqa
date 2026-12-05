@@ -7,6 +7,7 @@ import {
   EPrivacyChecks,
   ImpactLevel,
   NetworkFailure,
+  PageCrawlSummary,
   PreConsentCookie,
   PreConsentTracker,
   ScanOptions,
@@ -295,6 +296,90 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
     // 5. Desktop screenshot
     const desktopBuffer = await page.screenshot({ fullPage: false, type: 'png' });
     const desktopBase64 = desktopBuffer.toString('base64');
+
+    // 5b. Optional multi-page crawl (up to maxPages, capped at 5)
+    const maxPages = Math.max(1, Math.min(options.maxPages ?? 1, 5));
+    const pagesScanned: PageCrawlSummary[] = [
+      {
+        url: finalUrl,
+        httpStatus,
+        violationCount: violations.length,
+        consoleErrors: consoleErrors.length,
+        networkFailures: networkFailures.length,
+      },
+    ];
+
+    if (maxPages > 1) {
+      const origin = new URL(finalUrl).origin;
+      const candidateUrls = Array.from(
+        new Set(
+          pageLinks
+            .map((l) => l.url.split('#')[0])
+            .filter(
+              (u) =>
+                u.startsWith(origin) &&
+                u !== finalUrl &&
+                !/\.(pdf|zip|png|jpe?g|gif|svg|webp|mp4)$/i.test(u)
+            )
+        )
+      ).slice(0, maxPages - 1);
+
+      for (const subUrl of candidateUrls) {
+        let subConsoleErrs = 0;
+        let subNetFails = 0;
+        const subPage = await desktopContext.newPage();
+        subPage.on('console', (msg) => {
+          if (msg.type() === 'error') {
+            subConsoleErrs += 1;
+            consoleErrors.push(`[${subUrl}] ${msg.text()}`);
+          }
+        });
+        subPage.on('pageerror', (err) => {
+          subConsoleErrs += 1;
+          pageErrors.push(`[${subUrl}] ${err.message}`);
+        });
+        subPage.on('response', (res) => {
+          if (res.status() >= 400) {
+            subNetFails += 1;
+            networkFailures.push({
+              url: res.url(),
+              status: res.status(),
+              method: res.request().method(),
+              resourceType: res.request().resourceType(),
+            });
+          }
+        });
+
+        try {
+          const subRes = await subPage.goto(subUrl, {
+            waitUntil: 'networkidle',
+            timeout: timeoutMs,
+          });
+          const subAxe = await new AxeBuilder({ page: subPage })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+            .analyze();
+
+          pagesScanned.push({
+            url: subUrl,
+            httpStatus: subRes ? subRes.status() : null,
+            violationCount: subAxe.violations.length,
+            consoleErrors: subConsoleErrs,
+            networkFailures: subNetFails,
+          });
+        } catch {
+          pagesScanned.push({
+            url: subUrl,
+            httpStatus: null,
+            violationCount: 0,
+            consoleErrors: subConsoleErrs,
+            networkFailures: subNetFails + 1,
+          });
+        } finally {
+          await subPage.close();
+        }
+      }
+    }
+
     await desktopContext.close();
 
     // 6. Mobile context (390x844)
@@ -349,6 +434,7 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
       ePrivacy,
       securityHeaders,
       seoMeta,
+      pagesScanned,
       screenshots: {
         desktopBase64,
         mobileBase64,

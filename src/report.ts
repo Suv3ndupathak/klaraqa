@@ -270,6 +270,22 @@ export function generateHtmlReport(result: ScanResult): string {
     </tbody>
   </table>`;
 
+  const multiPageHtml =
+    result.pagesScanned.length > 1
+      ? `<h2>Multi-Page Crawl Summary (${result.pagesScanned.length} Pages)</h2>
+        <table class="data-table">
+          <thead><tr><th>Page URL</th><th>HTTP</th><th>EAA/WCAG Violations</th><th>Console Errors</th><th>Network Failures</th></tr></thead>
+          <tbody>
+            ${result.pagesScanned
+              .map(
+                (p) =>
+                  `<tr><td class="break-all">${escapeHtml(p.url)}</td><td>${p.httpStatus ?? 'ERR'}</td><td>${p.violationCount}</td><td>${p.consoleErrors}</td><td>${p.networkFailures}</td></tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>`
+      : '';
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -375,6 +391,7 @@ export function generateHtmlReport(result: ScanResult): string {
 
       <h2>1. Traceability Matrix (Requirement &rarr; Test &rarr; Result)</h2>
       ${traceabilityHtml}
+      ${multiPageHtml}
 
       <h2>2. EU Accessibility Act (EN 301 549 / WCAG 2.1 AA) Findings</h2>
       ${violationsHtml}

@@ -18,8 +18,9 @@ program
   .option('-o, --out <path>', 'Output HTML report file path', 'reports/klaraqa-report.html')
   .option('-c, --client <name>', 'Client or project name shown on the report')
   .option('--json', 'Also save raw JSON results alongside the HTML report', false)
+  .option('-p, --max-pages <n>', 'Maximum internal pages to crawl (1-5)', '1')
   .option('-t, --timeout <ms>', 'Navigation timeout in milliseconds', '30000')
-  .action(async (url: string, opts: { out: string; client?: string; json: boolean; timeout: string }) => {
+  .action(async (url: string, opts: { out: string; client?: string; json: boolean; maxPages: string; timeout: string }) => {
     try {
       const normalizedUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
       console.log(`\n[KlaraQA] Scanning ${normalizedUrl}...`);
@@ -27,6 +28,7 @@ program
       const result = await runScan({
         url: normalizedUrl,
         clientName: opts.client,
+        maxPages: Number(opts.maxPages) || 1,
         timeoutMs: Number(opts.timeout) || 30000,
       });
 

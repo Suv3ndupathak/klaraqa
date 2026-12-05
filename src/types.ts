@@ -73,6 +73,15 @@ export interface ScanOptions {
   url: string;
   clientName?: string;
   timeoutMs?: number;
+  maxPages?: number;
+}
+
+export interface PageCrawlSummary {
+  url: string;
+  httpStatus: number | null;
+  violationCount: number;
+  consoleErrors: number;
+  networkFailures: number;
 }
 
 export interface ScanResult {
@@ -99,6 +108,7 @@ export interface ScanResult {
   ePrivacy: EPrivacyChecks;
   securityHeaders: SecurityHeaderChecks;
   seoMeta: SeoAndMetaChecks;
+  pagesScanned: PageCrawlSummary[];
   screenshots: {
     desktopBase64: string;
     mobileBase64: string;
