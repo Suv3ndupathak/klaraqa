@@ -99,6 +99,14 @@ const LANDING_HTML = `<!DOCTYPE html>
     .disclaimer { margin-top: 16px; font-size: 12px; color: var(--text-subtle); line-height: 1.5; }
     iframe { width: 100%; height: 820px; border: 1px solid var(--border); border-radius: 14px; margin-top: 28px; background: #ffffff; display: none; }
     iframe.visible { display: block; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 16px; max-width: 980px; width: 100%; max-height: 85vh; overflow: auto; padding: 24px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .modal-header h2 { margin: 0; font-size: 20px; }
+    .modal-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .modal-table th, .modal-table td { border: 1px solid var(--border); padding: 9px 10px; text-align: left; vertical-align: top; }
+    .modal-table th { background: var(--surface-2); font-size: 12px; color: var(--text-subtle); text-transform: uppercase; letter-spacing: 0.04em; }
   </style>
 </head>
 <body>
@@ -106,7 +114,7 @@ const LANDING_HTML = `<!DOCTYPE html>
     <a class="logo" href="/">Klara<span>QA</span></a>
     <nav aria-label="Primary navigation">
       <a href="#scanner">Scanner</a>
-      <a href="#active-rules">Active Rules</a>
+      <a href="#active-rules" id="openRulesModal">Active Rules</a>
       <a href="#recent-scans">Recent Scans</a>
       <a href="https://github.com/Suv3ndupathak/klaraqa" target="_blank" rel="noopener">GitHub &nearr;</a>
     </nav>
@@ -222,6 +230,27 @@ const LANDING_HTML = `<!DOCTYPE html>
     <iframe id="reportFrame" title="KlaraQA Sign-Off Report Preview"></iframe>
   </main>
 
+  <div id="rulesModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="rulesModalTitle">Global Compliance Rules Matrix (9 Markets)</h2>
+        <button id="closeRulesModal" type="button" class="chip">Close &times;</button>
+      </div>
+      <table class="modal-table">
+        <thead>
+          <tr>
+            <th>Market</th>
+            <th>Accessibility Standard</th>
+            <th>Privacy &amp; Cookies</th>
+            <th>Security Baseline</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="rulesModalBody"></tbody>
+      </table>
+    </div>
+  </div>
+
   <script>
     const PROFILES = ${JSON.stringify(REGION_PROFILES)};
 
@@ -249,6 +278,40 @@ const LANDING_HTML = `<!DOCTYPE html>
     }
     regionInput.addEventListener('change', () => updateProfilePanel(regionInput.value));
     updateProfilePanel(regionInput.value);
+
+    const rulesModalBackdrop = document.getElementById('rulesModalBackdrop');
+    const rulesModalBody = document.getElementById('rulesModalBody');
+    Object.values(PROFILES).forEach((p) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><strong>' + p.name + '</strong></td>' +
+        '<td>' + p.accessibilityStandard + '</td>' +
+        '<td>' + p.privacyStandard + '</td>' +
+        '<td>' + p.securityStandard + '</td>' +
+        '<td><button type="button" class="chip" data-select-region="' + p.code + '">Select</button></td>';
+      rulesModalBody.appendChild(tr);
+    });
+    rulesModalBody.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-select-region]');
+      if (!btn) return;
+      const code = btn.getAttribute('data-select-region');
+      regionInput.value = code;
+      updateProfilePanel(code);
+      rulesModalBackdrop.classList.remove('open');
+    });
+    document.getElementById('openRulesModal').addEventListener('click', (e) => {
+      e.preventDefault();
+      rulesModalBackdrop.classList.add('open');
+    });
+    document.getElementById('closeRulesModal').addEventListener('click', () => {
+      rulesModalBackdrop.classList.remove('open');
+    });
+    rulesModalBackdrop.addEventListener('click', (e) => {
+      if (e.target === rulesModalBackdrop) rulesModalBackdrop.classList.remove('open');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') rulesModalBackdrop.classList.remove('open');
+    });
 
     document.querySelectorAll('.chip[data-url]').forEach((btn) => {
       btn.addEventListener('click', () => {
