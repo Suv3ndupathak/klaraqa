@@ -485,7 +485,13 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
     const brokenImages: BrokenImage[] = await page.evaluate(() => {
       const imgs = Array.from(document.querySelectorAll('img'));
       return imgs
-        .filter((img) => !img.complete || img.naturalWidth === 0)
+        .filter((img) => {
+          const hasSrc = Boolean(img.currentSrc || img.getAttribute('src'));
+          if (!hasSrc) return true;
+          // Skip below-the-fold lazy images that the browser has not requested yet
+          if (img.loading === 'lazy' && !img.complete) return false;
+          return img.complete && img.naturalWidth === 0;
+        })
         .map((img) => ({
           src: img.currentSrc || img.getAttribute('src') || '(empty src)',
           alt: img.getAttribute('alt') || '',

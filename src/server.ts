@@ -418,6 +418,7 @@ const LANDING_HTML = `<!DOCTYPE html>
     const openNewTabBtn = document.getElementById('openNewTabBtn');
 
     let latestHtml = '';
+    let latestBlobUrl = '';
     let latestFilename = 'klaraqa-report.html';
 
     form.addEventListener('submit', async (e) => {
@@ -452,7 +453,9 @@ const LANDING_HTML = `<!DOCTYPE html>
         localStorage.setItem('klaraqa-history', JSON.stringify(history.slice(0, 6)));
         renderHistory();
 
-        reportFrame.srcdoc = latestHtml;
+        if (latestBlobUrl) URL.revokeObjectURL(latestBlobUrl);
+        latestBlobUrl = URL.createObjectURL(new Blob([latestHtml], { type: 'text/html' }));
+        reportFrame.src = latestBlobUrl;
         reportFrame.classList.add('visible');
         reportActions.classList.add('visible');
       } catch (err) {
@@ -465,16 +468,14 @@ const LANDING_HTML = `<!DOCTYPE html>
     });
 
     downloadBtn.addEventListener('click', () => {
-      const blob = new Blob([latestHtml], { type: 'text/html' });
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      a.href = latestBlobUrl || URL.createObjectURL(new Blob([latestHtml], { type: 'text/html' }));
       a.download = latestFilename;
       a.click();
     });
 
     openNewTabBtn.addEventListener('click', () => {
-      const blob = new Blob([latestHtml], { type: 'text/html' });
-      const blobUrl = URL.createObjectURL(blob);
+      const blobUrl = latestBlobUrl || URL.createObjectURL(new Blob([latestHtml], { type: 'text/html' }));
       window.open(blobUrl, '_blank', 'noopener,noreferrer');
     });
   </script>
