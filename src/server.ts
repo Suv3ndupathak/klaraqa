@@ -12,38 +12,76 @@ const LANDING_HTML = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KlaraQA — Pre-Launch QA &amp; EU Accessibility Scanner</title>
   <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #0f172a;
+      --border: #334155;
+      --input-border: #475569;
+      --text: #f8fafc;
+      --text-muted: #cbd5e1;
+      --text-subtle: #94a3b8;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --status: #38bdf8;
+      --btn-sec: #334155;
+      --btn-sec-hover: #475569;
+      --btn-sec-text: #ffffff;
+    }
+    body.light {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --input-border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #334155;
+      --text-subtle: #64748b;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --status: #0369a1;
+      --btn-sec: #e2e8f0;
+      --btn-sec-hover: #cbd5e1;
+      --btn-sec-text: #0f172a;
+    }
     * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
-    header { padding: 20px 32px; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; }
-    .logo { font-weight: 800; font-size: 20px; letter-spacing: -0.02em; color: #ffffff; }
-    .logo span { color: #38bdf8; }
-    .badge { font-size: 12px; background: #1e293b; color: #94a3b8; padding: 4px 10px; border-radius: 999px; border: 1px solid #334155; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; min-height: 100vh; display: flex; flex-direction: column; transition: background 0.15s ease, color 0.15s ease; }
+    header { padding: 20px 32px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .logo { font-weight: 800; font-size: 20px; letter-spacing: -0.02em; color: var(--text); }
+    .logo span { color: #0284c7; }
+    .badge { font-size: 12px; background: var(--surface); color: var(--text-subtle); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); }
+    .theme-toggle { width: auto; padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 999px; background: var(--surface); color: var(--text); border: 1px solid var(--border); cursor: pointer; }
+    .theme-toggle:hover { background: var(--btn-sec-hover); }
     main { flex: 1; max-width: 760px; width: 100%; margin: 0 auto; padding: 56px 20px; }
     h1 { font-size: 36px; line-height: 1.2; margin: 0 0 12px; }
-    .subtitle { color: #cbd5e1; font-size: 16px; margin: 0 0 32px; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 28px; }
+    .subtitle { color: var(--text-muted); font-size: 16px; margin: 0 0 32px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px; }
     .field { margin-bottom: 18px; }
-    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; color: #e2e8f0; }
-    input, select { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 15px; }
-    input:focus, select:focus { outline: 2px solid #38bdf8; outline-offset: 1px; border-color: #38bdf8; }
-    button { width: 100%; padding: 14px; border: none; border-radius: 8px; background: #0284c7; color: #ffffff; font-size: 16px; font-weight: 700; cursor: pointer; }
-    button:hover { background: #0369a1; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+    input, select { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--input-border); background: var(--surface-2); color: var(--text); font-size: 15px; }
+    input:focus, select:focus { outline: 2px solid #0284c7; outline-offset: 1px; border-color: #0284c7; }
+    button[type="submit"] { width: 100%; padding: 14px; border: none; border-radius: 8px; background: var(--accent); color: #ffffff; font-size: 16px; font-weight: 700; cursor: pointer; }
+    button[type="submit"]:hover { background: var(--accent-hover); }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
-    .status { margin-top: 16px; font-size: 14px; color: #38bdf8; min-height: 22px; }
-    .error { color: #f87171; }
-    .disclaimer { margin-top: 24px; font-size: 13px; color: #94a3b8; line-height: 1.5; }
+    .status { margin-top: 16px; font-size: 14px; color: var(--status); min-height: 22px; }
+    .error { color: #dc2626; }
+    .disclaimer { margin-top: 24px; font-size: 13px; color: var(--text-subtle); line-height: 1.5; }
     .report-actions { display: none; margin-top: 20px; gap: 12px; flex-wrap: wrap; }
     .report-actions.visible { display: flex; }
-    .btn-secondary { width: auto; flex: 1; background: #334155; font-size: 14px; padding: 10px 16px; }
-    .btn-secondary:hover { background: #475569; }
-    iframe { width: 100%; height: 780px; border: 1px solid #334155; border-radius: 12px; margin-top: 24px; background: #ffffff; display: none; }
+    .btn-secondary { width: auto; flex: 1; background: var(--btn-sec); color: var(--btn-sec-text); border: none; border-radius: 8px; font-size: 14px; font-weight: 700; padding: 10px 16px; cursor: pointer; }
+    .btn-secondary:hover { background: var(--btn-sec-hover); }
+    iframe { width: 100%; height: 780px; border: 1px solid var(--border); border-radius: 12px; margin-top: 24px; background: #ffffff; display: none; }
     iframe.visible { display: block; }
   </style>
 </head>
 <body>
   <header>
     <div class="logo">Klara<span>QA</span></div>
-    <div class="badge">Local Studio &bull; v0.1.0 &bull; EU / UK / US</div>
+    <div class="header-right">
+      <div class="badge">Local Studio &bull; v0.1.0 &bull; EU / UK / US</div>
+      <button id="themeToggle" type="button" class="theme-toggle" aria-pressed="false">☀ Light</button>
+    </div>
   </header>
   <main>
     <h1>Pre-Launch QA &amp; Compliance Scanner</h1>
@@ -91,6 +129,19 @@ const LANDING_HTML = `<!DOCTYPE html>
   </main>
 
   <script>
+    const themeToggle = document.getElementById('themeToggle');
+    function applyTheme(theme) {
+      const isLight = theme === 'light';
+      document.body.classList.toggle('light', isLight);
+      themeToggle.textContent = isLight ? '🌙 Dark' : '☀ Light';
+      themeToggle.setAttribute('aria-pressed', String(isLight));
+      localStorage.setItem('klaraqa-theme', theme);
+    }
+    applyTheme(localStorage.getItem('klaraqa-theme') || 'dark');
+    themeToggle.addEventListener('click', () => {
+      applyTheme(document.body.classList.contains('light') ? 'dark' : 'light');
+    });
+
     const form = document.getElementById('scanForm');
     const scanBtn = document.getElementById('scanBtn');
     const statusMsg = document.getElementById('statusMsg');
