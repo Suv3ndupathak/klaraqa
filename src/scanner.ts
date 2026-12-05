@@ -1,5 +1,7 @@
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
+import * as dns from 'dns';
+import * as net from 'net';
 import {
   AccessibilityViolation,
   BrokenImage,
@@ -244,12 +246,62 @@ function computeScore(params: {
   return { score, status };
 }
 
+function isPrivateOrBlockedIp(ip: string): boolean {
+  if (net.isIPv4(ip)) {
+    const parts = ip.split('.').map(Number);
+    if (parts[0] === 10) return true; // 10.0.0.0/8
+    if (parts[0] === 127) return true; // 127.0.0.0/8 loopback
+    if (parts[0] === 0) return true; // 0.0.0.0/8
+    if (parts[0] === 169 && parts[1] === 254) return true; // 169.254.0.0/16 link-local / cloud metadata
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true; // 172.16.0.0/12
+    if (parts[0] === 192 && parts[1] === 168) return true; // 192.168.0.0/16
+    return false;
+  }
+  if (net.isIPv6(ip)) {
+    const lower = ip.toLowerCase();
+    if (lower === '::1' || lower === '::') return true;
+    if (lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80')) return true;
+    if (lower.startsWith('::ffff:')) return isPrivateOrBlockedIp(lower.slice(7));
+    return false;
+  }
+  return true;
+}
+
+async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error('Invalid URL format.');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Blocked URL protocol: only http:// and https:// are allowed.');
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new Error('Blocked target host: local/internal hostnames are not permitted.');
+  }
+  if (net.isIP(host)) {
+    if (isPrivateOrBlockedIp(host)) {
+      throw new Error('Blocked target IP: private, loopback, or metadata IPs are not permitted.');
+    }
+    return parsed;
+  }
+  const records = await dns.promises.lookup(host, { all: true });
+  for (const rec of records) {
+    if (isPrivateOrBlockedIp(rec.address)) {
+      throw new Error('Blocked target host: resolves to a private, loopback, or metadata IP.');
+    }
+  }
+  return parsed;
+}
+
 export async function runScan(options: ScanOptions): Promise<ScanResult> {
   const timeoutMs = options.timeoutMs ?? 30000;
   const regionCode: RegionCode =
     options.region && options.region in REGION_PROFILES ? options.region : 'EU';
   const region = REGION_PROFILES[regionCode];
-  const parsedUrl = new URL(options.url);
+  const parsedUrl = await assertSafePublicUrl(options.url);
   const clientName = options.clientName?.trim() || parsedUrl.hostname;
   const siteRootDomain = getRootDomain(parsedUrl.hostname);
   const regionMismatchWarning = detectDomainRegionMismatch(parsedUrl.hostname, regionCode);

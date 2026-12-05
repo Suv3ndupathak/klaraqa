@@ -4,6 +4,16 @@ import { generateHtmlReport } from './report';
 import { RegionCode } from './types';
 
 const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '127.0.0.1';
+const MAX_BODY_BYTES = 16 * 1024;
+const MAX_CONCURRENT_SCANS = 2;
+let activeScans = 0;
+
+const SECURITY_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+};
 
 const LANDING_HTML = `<!DOCTYPE html>
 <html lang="en">
@@ -227,7 +237,7 @@ const LANDING_HTML = `<!DOCTYPE html>
       </aside>
     </div>
 
-    <iframe id="reportFrame" title="KlaraQA Sign-Off Report Preview"></iframe>
+    <iframe id="reportFrame" sandbox="allow-popups" title="KlaraQA Sign-Off Report Preview"></iframe>
   </main>
 
   <div id="rulesModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
@@ -333,10 +343,22 @@ const LANDING_HTML = `<!DOCTYPE html>
       items.forEach((item) => {
         const li = document.createElement('li');
         li.className = 'recent-item';
+        const urlSpan = document.createElement('span');
+        urlSpan.className = 'recent-url';
+        urlSpan.textContent = item.url;
+
+        const metaSpan = document.createElement('span');
+        metaSpan.className = 'recent-meta';
+        metaSpan.textContent = item.region + ' • ';
+
+        const scoreSpan = document.createElement('span');
         const pillClass = item.score >= 85 ? '' : item.score >= 60 ? 'warn' : 'fail';
-        li.innerHTML =
-          '<span class="recent-url">' + item.url.replace(/</g, '&lt;') + '</span>' +
-          '<span class="recent-meta">' + item.region + ' &bull; <span class="score-pill ' + pillClass + '">' + item.score + '/100</span></span>';
+        scoreSpan.className = 'score-pill' + (pillClass ? ' ' + pillClass : '');
+        scoreSpan.textContent = item.score + '/100';
+
+        metaSpan.appendChild(scoreSpan);
+        li.appendChild(urlSpan);
+        li.appendChild(metaSpan);
         li.addEventListener('click', () => {
           urlInput.value = item.url;
           regionInput.value = item.region;
@@ -426,21 +448,38 @@ const LANDING_HTML = `<!DOCTYPE html>
 
 const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html')) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8' });
     res.end(LANDING_HTML);
     return;
   }
 
   if (req.method === 'POST' && req.url === '/api/scan') {
+    if (activeScans >= MAX_CONCURRENT_SCANS) {
+      res.writeHead(429, { ...SECURITY_HEADERS, 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Scanner is busy. Please wait a moment and try again.' }));
+      return;
+    }
+
     let body = '';
+    let bodyTooLarge = false;
     req.on('data', (chunk) => {
       body += chunk.toString();
+      if (Buffer.byteLength(body, 'utf8') > MAX_BODY_BYTES) {
+        bodyTooLarge = true;
+        req.destroy();
+      }
     });
     req.on('end', async () => {
+      if (bodyTooLarge) {
+        res.writeHead(413, { ...SECURITY_HEADERS, 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Request body too large.' }));
+        return;
+      }
+      activeScans += 1;
       try {
         const parsed = JSON.parse(body || '{}') as { url?: string; clientName?: string; region?: string; maxPages?: number };
         if (!parsed.url) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.writeHead(400, { ...SECURITY_HEADERS, 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Missing required field: url' }));
           return;
         }
@@ -455,7 +494,7 @@ const server = http.createServer(async (req, res) => {
         });
         const html = generateHtmlReport(result);
 
-        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'application/json' });
         res.end(
           JSON.stringify({
             score: result.score,
@@ -466,17 +505,21 @@ const server = http.createServer(async (req, res) => {
           })
         );
       } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: err instanceof Error ? err.message : 'Scan failed' }));
+        const msg = err instanceof Error ? err.message : 'Scan failed';
+        const statusCode = msg.startsWith('Blocked ') || msg.startsWith('Invalid ') ? 400 : 500;
+        res.writeHead(statusCode, { ...SECURITY_HEADERS, 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: msg }));
+      } finally {
+        activeScans -= 1;
       }
     });
     return;
   }
 
-  res.writeHead(404, { 'Content-Type': 'text/plain' });
+  res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain' });
   res.end('Not Found');
 });
 
-server.listen(PORT, () => {
-  console.log(`[KlaraQA] Local web studio running at http://localhost:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`[KlaraQA] Local web studio running at http://${HOST}:${PORT}`);
 });

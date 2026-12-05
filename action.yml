@@ -39,9 +39,14 @@ runs:
 
     - name: Run KlaraQA scan
       shell: bash
+      env:
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_CLIENT: ${{ inputs.client }}
+        INPUT_OUT: ${{ inputs.out }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
       run: |
-        CLIENT_ARG=""
-        if [ -n "${{ inputs.client }}" ]; then
-          CLIENT_ARG="--client \"${{ inputs.client }}\""
+        ARGS=(scan "$INPUT_URL" --out "$INPUT_OUT" --timeout "$INPUT_TIMEOUT" --json)
+        if [ -n "$INPUT_CLIENT" ]; then
+          ARGS+=(--client "$INPUT_CLIENT")
         fi
-        eval node "${{ github.action_path }}/dist/cli.js" scan "${{ inputs.url }}" --out "${{ inputs.out }}" --timeout "${{ inputs.timeout }}" --json $CLIENT_ARG
+        node "${{ github.action_path }}/dist/cli.js" "${ARGS[@]}"
