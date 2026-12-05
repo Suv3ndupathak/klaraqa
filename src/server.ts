@@ -13,6 +13,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy':
+    "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src 'self' data: blob:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
 
 const LANDING_HTML = `<!DOCTYPE html>
@@ -262,7 +264,7 @@ const LANDING_HTML = `<!DOCTYPE html>
   </div>
 
   <script>
-    const PROFILES = ${JSON.stringify(REGION_PROFILES)};
+    const PROFILES = ${JSON.stringify(REGION_PROFILES).replace(/</g, '\\u003c')};
 
     const themeToggle = document.getElementById('themeToggle');
     function applyTheme(theme) {
@@ -435,12 +437,9 @@ const LANDING_HTML = `<!DOCTYPE html>
     });
 
     openNewTabBtn.addEventListener('click', () => {
-      const win = window.open('', '_blank');
-      if (win) {
-        win.document.open();
-        win.document.write(latestHtml);
-        win.document.close();
-      }
+      const blob = new Blob([latestHtml], { type: 'text/html' });
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank', 'noopener,noreferrer');
     });
   </script>
 </body>

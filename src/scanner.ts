@@ -1,4 +1,4 @@
-import { chromium } from 'playwright';
+import { BrowserContext, chromium, Page } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import * as dns from 'dns';
 import * as net from 'net';
@@ -180,9 +180,9 @@ async function checkBrokenLinks(
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 5000);
       try {
-        let res = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: controller.signal });
+        let res = await fetch(url, { method: 'HEAD', redirect: 'manual', signal: controller.signal });
         if (res.status === 405 || res.status === 403) {
-          res = await fetch(url, { method: 'GET', redirect: 'follow', signal: controller.signal });
+          res = await fetch(url, { method: 'GET', redirect: 'manual', signal: controller.signal });
         }
         if (res.status >= 400) {
           brokenLinks.push({ url, text, status: res.status });
@@ -301,6 +301,47 @@ export async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
   return parsed;
 }
 
+async function attachSsrfRouteGuard(context: BrowserContext): Promise<void> {
+  await context.route('**/*', (route) => {
+    const reqUrl = route.request().url();
+    if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:') || reqUrl.startsWith('about:')) {
+      return route.continue();
+    }
+    try {
+      const parsed = new URL(reqUrl);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return route.abort('blockedbyclient');
+      }
+      const host = parsed.hostname.toLowerCase();
+      if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+        return route.abort('blockedbyclient');
+      }
+      if (net.isIP(host) && isPrivateOrBlockedIp(host)) {
+        return route.abort('blockedbyclient');
+      }
+    } catch {
+      return route.abort('blockedbyclient');
+    }
+    return route.continue();
+  });
+}
+
+async function navigateWithFallback(page: Page, url: string, timeoutMs: number) {
+  try {
+    return await page.goto(url, {
+      waitUntil: 'networkidle',
+      timeout: Math.min(timeoutMs, 15000),
+    });
+  } catch {
+    const res = await page.goto(url, {
+      waitUntil: 'domcontentloaded',
+      timeout: timeoutMs,
+    });
+    await page.waitForTimeout(1500);
+    return res;
+  }
+}
+
 export async function runScan(options: ScanOptions): Promise<ScanResult> {
   const timeoutMs = options.timeoutMs ?? 30000;
   const regionCode: RegionCode =
@@ -323,6 +364,7 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
     const desktopContext = await browser.newContext({
       viewport: { width: 1440, height: 900 },
     });
+    await attachSsrfRouteGuard(desktopContext);
     const page = await desktopContext.newPage();
 
     page.on('console', (msg) => {
@@ -364,19 +406,7 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
     });
 
     const startTime = Date.now();
-    let response;
-    try {
-      response = await page.goto(options.url, {
-        waitUntil: 'networkidle',
-        timeout: Math.min(timeoutMs, 15000),
-      });
-    } catch {
-      response = await page.goto(options.url, {
-        waitUntil: 'domcontentloaded',
-        timeout: timeoutMs,
-      });
-      await page.waitForTimeout(1500);
-    }
+    const response = await navigateWithFallback(page, options.url, timeoutMs);
     const loadTimeMs = Date.now() - startTime;
     const finalUrl = page.url();
     const httpStatus = response ? response.status() : null;
@@ -548,10 +578,7 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
         });
 
         try {
-          const subRes = await subPage.goto(subUrl, {
-            waitUntil: 'networkidle',
-            timeout: timeoutMs,
-          });
+          const subRes = await navigateWithFallback(subPage, subUrl, timeoutMs);
           const subAxe = await new AxeBuilder({ page: subPage })
             .withTags(region.axeTags)
             .analyze();
@@ -585,8 +612,9 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
       isMobile: true,
       hasTouch: true,
     });
+    await attachSsrfRouteGuard(mobileContext);
     const mobilePage = await mobileContext.newPage();
-    await mobilePage.goto(finalUrl, { waitUntil: 'networkidle', timeout: timeoutMs });
+    await navigateWithFallback(mobilePage, finalUrl, timeoutMs);
     const mobileBuffer = await mobilePage.screenshot({ fullPage: false, type: 'png' });
     const mobileBase64 = mobileBuffer.toString('base64');
     await mobileContext.close();
