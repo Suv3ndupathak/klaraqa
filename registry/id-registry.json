@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-05",
+  "namingConvention": "<PREFIX>-<DOMAIN>-<NNN> (uppercase, hyphen-separated, 3-digit zero-padded)",
+  "active": {
+    "modules": [
+      { "id": "MOD-TYP-001", "path": "src/types.ts", "description": "Core scan & report TypeScript interfaces" },
+      { "id": "MOD-SCAN-001", "path": "src/scanner.ts", "description": "Playwright + axe-core EAA/QA scanner engine" },
+      { "id": "MOD-RPT-001", "path": "src/report.ts", "description": "Self-contained HTML sign-off report generator" },
+      { "id": "MOD-CLI-001", "path": "src/cli.ts", "description": "CLI entrypoint (klaraqa scan)" },
+      { "id": "MOD-IDX-001", "path": "src/index.ts", "description": "Public library exports" }
+    ],
+    "testCases": [
+      { "id": "TC-A11Y-001", "requirementId": "REQ-A11Y-001", "standard": "EAA / EN 301 549 / WCAG 2.1 AA", "description": "Automated axe-core WCAG 2.1 Level AA scan" },
+      { "id": "TC-QA-001", "requirementId": "REQ-SEC-001", "standard": "Runtime Stability", "description": "Console error and uncaught JS exception check" },
+      { "id": "TC-QA-002", "requirementId": "REQ-SEC-001", "standard": "Network Integrity", "description": "HTTP 4xx/5xx failed network request check" },
+      { "id": "TC-QA-003", "requirementId": "REQ-A11Y-002", "standard": "Asset Integrity", "description": "Broken image detection" },
+      { "id": "TC-SEO-001", "requirementId": "REQ-A11Y-002", "standard": "Launch & Mobile Meta", "description": "Title, meta description, html lang, and viewport check" }
+    ]
+  },
+  "retired": []
+}
