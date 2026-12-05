@@ -28,6 +28,24 @@ export const REGION_PROFILES: Record<RegionCode, RegionProfile> = {
     securityStandard: 'CRA / NIS2 / GDPR Art. 32 Baseline',
     manualPrivacyLabel: 'GDPR & ePrivacy (Consent / Legal Pages / DPIA)',
   },
+  DE: {
+    code: 'DE',
+    name: 'Germany (DE)',
+    accessibilityStandard: 'BFSG / BITV 2.0 / EN 301 549 (WCAG 2.1 Level AA)',
+    axeTags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    privacyStandard: 'DSGVO (GDPR) & TDDDG (§ 25 Cookie Consent)',
+    securityStandard: 'BSI / CRA / DSGVO Art. 32 Baseline',
+    manualPrivacyLabel: 'DSGVO, TDDDG & Impressum (German Legal Notice)',
+  },
+  FR: {
+    code: 'FR',
+    name: 'France (FR)',
+    accessibilityStandard: 'RGAA 4.1 / EAA / EN 301 549 (WCAG 2.1 Level AA)',
+    axeTags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    privacyStandard: 'RGPD (GDPR) & CNIL Cookie Guidelines',
+    securityStandard: 'ANSSI / CRA / RGPD Art. 32 Baseline',
+    manualPrivacyLabel: 'RGPD, CNIL Consent & Mentions Légales',
+  },
   UK: {
     code: 'UK',
     name: 'United Kingdom (UK)',
@@ -45,6 +63,42 @@ export const REGION_PROFILES: Record<RegionCode, RegionProfile> = {
     privacyStandard: 'CCPA / CPRA (Third-Party Trackers & Opt-Out)',
     securityStandard: 'FTC Safeguards / OWASP Security Headers Baseline',
     manualPrivacyLabel: 'CCPA / CPRA (Do Not Sell / Privacy Policy Review)',
+  },
+  AU: {
+    code: 'AU',
+    name: 'Australia (AU)',
+    accessibilityStandard: 'Disability Discrimination Act 1992 (WCAG 2.1 Level AA)',
+    axeTags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    privacyStandard: 'Privacy Act 1988 & Australian Privacy Principles (APPs)',
+    securityStandard: 'ACSC Essential Eight / OWASP Security Headers Baseline',
+    manualPrivacyLabel: 'Australian Privacy Principles (APP 1 / APP 5 Notice)',
+  },
+  CA: {
+    code: 'CA',
+    name: 'Canada (CA)',
+    accessibilityStandard: 'AODA & Accessible Canada Act (WCAG 2.1 Level AA)',
+    axeTags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    privacyStandard: 'PIPEDA & Quebec Law 25 (Consent & Trackers)',
+    securityStandard: 'CCCS / OWASP Security Headers Baseline',
+    manualPrivacyLabel: 'PIPEDA / Quebec Law 25 Privacy & Consent Review',
+  },
+  JP: {
+    code: 'JP',
+    name: 'Japan (JP)',
+    accessibilityStandard: 'JIS X 8341-3 (WCAG 2.1 Level AA)',
+    axeTags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    privacyStandard: 'APPI (Act on the Protection of Personal Information)',
+    securityStandard: 'NISC / OWASP Security Headers Baseline',
+    manualPrivacyLabel: 'APPI Personal Information & Cookie Disclosure Review',
+  },
+  SG: {
+    code: 'SG',
+    name: 'Singapore (SG)',
+    accessibilityStandard: 'DSS / WCAG 2.1 Level AA',
+    axeTags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    privacyStandard: 'PDPA (Personal Data Protection Act)',
+    securityStandard: 'CSA Cyber Essentials / OWASP Security Headers Baseline',
+    manualPrivacyLabel: 'PDPA Consent & Data Protection Notice Review',
   },
 };
 
@@ -72,13 +126,30 @@ function detectDomainRegionMismatch(hostname: string, selected: RegionCode): str
 
   if (lower.endsWith('.uk') || tld === 'uk') {
     detected = 'UK';
+  } else if (tld === 'de') {
+    detected = 'DE';
+  } else if (tld === 'fr') {
+    detected = 'FR';
+  } else if (tld === 'au') {
+    detected = 'AU';
+  } else if (tld === 'ca') {
+    detected = 'CA';
+  } else if (tld === 'jp') {
+    detected = 'JP';
+  } else if (tld === 'sg') {
+    detected = 'SG';
   } else if (EU_TLDS.has(tld)) {
     detected = 'EU';
-  } else if (tld === 'us' || (tld === 'gov' && !lower.endsWith('.gov.uk'))) {
+  } else if (tld === 'us' || (tld === 'gov' && !lower.endsWith('.gov.uk') && !lower.endsWith('.gov.au'))) {
     detected = 'US';
   }
 
-  if (detected && detected !== selected) {
+  // Selecting EU for Germany/France (or DE/FR for .eu) is not a mismatch
+  const euCompatible =
+    (selected === 'EU' && (detected === 'DE' || detected === 'FR')) ||
+    ((selected === 'DE' || selected === 'FR') && detected === 'EU');
+
+  if (detected && detected !== selected && !euCompatible) {
     return `Domain "${hostname}" appears to be ${detected}-specific, while the selected compliance profile is ${selected}. Cross-border scans are valid when targeting ${selected} users, but verify the selected profile matches your target audience. Note: geo-targeted cookie banners may vary depending on visitor region.`;
   }
   return undefined;
@@ -176,7 +247,7 @@ function computeScore(params: {
 export async function runScan(options: ScanOptions): Promise<ScanResult> {
   const timeoutMs = options.timeoutMs ?? 30000;
   const regionCode: RegionCode =
-    options.region === 'UK' || options.region === 'US' ? options.region : 'EU';
+    options.region && options.region in REGION_PROFILES ? options.region : 'EU';
   const region = REGION_PROFILES[regionCode];
   const parsedUrl = new URL(options.url);
   const clientName = options.clientName?.trim() || parsedUrl.hostname;

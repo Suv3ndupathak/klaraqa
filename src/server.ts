@@ -1,5 +1,5 @@
 import * as http from 'http';
-import { runScan } from './scanner';
+import { REGION_PROFILES, runScan } from './scanner';
 import { generateHtmlReport } from './report';
 import { RegionCode } from './types';
 
@@ -79,7 +79,7 @@ const LANDING_HTML = `<!DOCTYPE html>
   <header>
     <div class="logo">Klara<span>QA</span></div>
     <div class="header-right">
-      <div class="badge">Local Studio &bull; v0.1.0 &bull; EU / UK / US</div>
+      <div class="badge">Local Studio &bull; v0.1.0 &bull; Global</div>
       <button id="themeToggle" type="button" class="theme-toggle" aria-pressed="false">☀ Light</button>
     </div>
   </header>
@@ -100,8 +100,14 @@ const LANDING_HTML = `<!DOCTYPE html>
         <label for="regionInput">Target Region / Compliance Rules</label>
         <select id="regionInput" name="region">
           <option value="EU" selected>EU — EAA (EN 301 549 / WCAG 2.1 AA), GDPR, ePrivacy &amp; CRA</option>
-          <option value="UK">UK — Equality Act / PSBAR (WCAG 2.2 AA), UK GDPR &amp; PECR</option>
-          <option value="US">US — ADA Title III / Section 508 (WCAG 2.1 AA) &amp; CCPA/CPRA</option>
+          <option value="DE">Germany (DE) — BFSG / BITV 2.0 (WCAG 2.1 AA), DSGVO &amp; TDDDG</option>
+          <option value="FR">France (FR) — RGAA 4.1 (WCAG 2.1 AA), RGPD &amp; CNIL</option>
+          <option value="UK">United Kingdom (UK) — Equality Act / PSBAR (WCAG 2.2 AA), UK GDPR &amp; PECR</option>
+          <option value="US">United States (US) — ADA Title III / Section 508 (WCAG 2.1 AA) &amp; CCPA/CPRA</option>
+          <option value="AU">Australia (AU) — DDA 1992 (WCAG 2.1 AA), Privacy Act (APPs) &amp; ACSC</option>
+          <option value="CA">Canada (CA) — AODA / ACA (WCAG 2.1 AA), PIPEDA &amp; Quebec Law 25</option>
+          <option value="JP">Japan (JP) — JIS X 8341-3 (WCAG 2.1 AA) &amp; APPI</option>
+          <option value="SG">Singapore (SG) — DSS (WCAG 2.1 AA), PDPA &amp; CSA</option>
         </select>
       </div>
       <div class="field">
@@ -231,7 +237,8 @@ const server = http.createServer(async (req, res) => {
           return;
         }
         const normalizedUrl = /^https?:\/\//i.test(parsed.url) ? parsed.url : `https://${parsed.url}`;
-        const reg = parsed.region === 'UK' || parsed.region === 'US' ? (parsed.region as RegionCode) : 'EU';
+        const regCandidate = (parsed.region || 'EU').toUpperCase() as RegionCode;
+        const reg: RegionCode = regCandidate in REGION_PROFILES ? regCandidate : 'EU';
         const result = await runScan({
           url: normalizedUrl,
           clientName: parsed.clientName,

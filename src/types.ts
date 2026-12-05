@@ -1,6 +1,6 @@
 export type ImpactLevel = 'critical' | 'serious' | 'moderate' | 'minor' | 'unknown';
 
-export type RegionCode = 'EU' | 'UK' | 'US';
+export type RegionCode = 'EU' | 'DE' | 'FR' | 'UK' | 'US' | 'AU' | 'CA' | 'JP' | 'SG';
 
 export interface RegionProfile {
   code: RegionCode;
