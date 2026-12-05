@@ -267,7 +267,7 @@ const LANDING_HTML = `<!DOCTYPE html>
       </aside>
     </div>
 
-    <iframe id="reportFrame" sandbox="allow-popups" title="KlaraQA Sign-Off Report Preview"></iframe>
+    <iframe id="reportFrame" sandbox="allow-popups allow-same-origin" title="KlaraQA Sign-Off Report Preview"></iframe>
   </main>
 
   <footer>
@@ -455,7 +455,7 @@ const LANDING_HTML = `<!DOCTYPE html>
 
         if (latestBlobUrl) URL.revokeObjectURL(latestBlobUrl);
         latestBlobUrl = URL.createObjectURL(new Blob([latestHtml], { type: 'text/html' }));
-        reportFrame.src = latestBlobUrl;
+        reportFrame.srcdoc = latestHtml;
         reportFrame.classList.add('visible');
         reportActions.classList.add('visible');
       } catch (err) {
