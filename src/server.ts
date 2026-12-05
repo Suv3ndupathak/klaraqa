@@ -50,8 +50,8 @@ const LANDING_HTML = `<!DOCTYPE html>
     .header-right { display: flex; align-items: center; gap: 10px; }
     .logo { font-weight: 800; font-size: 20px; letter-spacing: -0.02em; color: var(--text); }
     .logo span { color: #0284c7; }
-    .badge { font-size: 12px; background: var(--surface); color: var(--text-subtle); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); }
-    .theme-toggle { width: auto; padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 999px; background: var(--surface); color: var(--text); border: 1px solid var(--border); cursor: pointer; }
+    .badge { display: inline-flex; align-items: center; height: 30px; font-size: 12px; line-height: 1; background: var(--surface); color: var(--text-subtle); padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); }
+    .theme-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; width: auto; padding: 0 12px; font-size: 12px; line-height: 1; font-weight: 600; border-radius: 999px; background: var(--surface); color: var(--text); border: 1px solid var(--border); cursor: pointer; }
     .theme-toggle:hover { background: var(--btn-sec-hover); }
     main { flex: 1; max-width: 760px; width: 100%; margin: 0 auto; padding: 56px 20px; }
     h1 { font-size: 36px; line-height: 1.2; margin: 0 0 12px; }
