@@ -310,6 +310,7 @@ export function generateHtmlReport(result: ScanResult): string {
     .kpi-num { font-size: 26px; font-weight: 700; margin-top: 4px; }
     h2 { font-size: 18px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin: 32px 0 16px; }
     .empty-pass { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 14px 16px; border-radius: 8px; font-size: 14px; }
+    .advisory-banner { background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706; color: #92400e; padding: 14px 16px; border-radius: 8px; font-size: 14px; margin-bottom: 24px; }
     .violation-card { border: 1px solid #e2e8f0; border-left: 4px solid #94a3b8; border-radius: 8px; padding: 16px; margin-bottom: 14px; background: #fff; }
     .violation-card.impact-critical { border-left-color: #dc2626; }
     .violation-card.impact-serious { border-left-color: #ea580c; }
@@ -366,6 +367,7 @@ export function generateHtmlReport(result: ScanResult): string {
     </div>
 
     <div class="content">
+      ${result.regionMismatchWarning ? `<div class="advisory-banner"><strong>Regional Advisory:</strong> ${escapeHtml(result.regionMismatchWarning)}</div>` : ''}
       <div class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-label">EAA / WCAG Violations</div>

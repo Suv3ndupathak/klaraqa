@@ -102,6 +102,7 @@ export interface ScanResult {
   finalUrl: string;
   clientName: string;
   region: RegionProfile;
+  regionMismatchWarning?: string;
   scannedAt: string;
   loadTimeMs: number;
   httpStatus: number | null;

@@ -126,7 +126,7 @@ const LANDING_HTML = `<!DOCTYPE html>
 
         latestHtml = data.html;
         latestFilename = (clientName || 'klaraqa').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-report.html';
-        statusMsg.textContent = 'Scan complete! Score: ' + data.score + '/100 (' + data.status + ') — ' + data.violationCount + ' EAA/WCAG violation(s).';
+        statusMsg.textContent = 'Scan complete! Score: ' + data.score + '/100 (' + data.status + ') — ' + data.violationCount + ' violation(s).' + (data.regionMismatchWarning ? ' ⚠ Advisory: ' + data.regionMismatchWarning : '');
 
         reportFrame.srcdoc = latestHtml;
         reportFrame.classList.add('visible');
@@ -195,6 +195,7 @@ const server = http.createServer(async (req, res) => {
             score: result.score,
             status: result.status,
             violationCount: result.accessibility.violationCount,
+            regionMismatchWarning: result.regionMismatchWarning,
             html,
           })
         );

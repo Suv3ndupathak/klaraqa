@@ -60,6 +60,30 @@ function getRootDomain(hostname: string): string {
   return parts.length >= 2 ? parts.slice(-2).join('.') : hostname.toLowerCase();
 }
 
+const EU_TLDS = new Set([
+  'eu', 'de', 'fr', 'nl', 'es', 'it', 'se', 'pl', 'ie', 'be', 'at', 'dk', 'fi', 'pt',
+  'cz', 'gr', 'hu', 'ro', 'sk', 'bg', 'hr', 'lt', 'lv', 'ee', 'si', 'lu', 'cy', 'mt',
+]);
+
+function detectDomainRegionMismatch(hostname: string, selected: RegionCode): string | undefined {
+  const lower = hostname.toLowerCase();
+  const tld = lower.split('.').pop() || '';
+  let detected: RegionCode | null = null;
+
+  if (lower.endsWith('.uk') || tld === 'uk') {
+    detected = 'UK';
+  } else if (EU_TLDS.has(tld)) {
+    detected = 'EU';
+  } else if (tld === 'us' || (tld === 'gov' && !lower.endsWith('.gov.uk'))) {
+    detected = 'US';
+  }
+
+  if (detected && detected !== selected) {
+    return `Domain "${hostname}" appears to be ${detected}-specific, while the selected compliance profile is ${selected}. Cross-border scans are valid when targeting ${selected} users, but verify the selected profile matches your target audience. Note: geo-targeted cookie banners may also behave differently from a local IP.`;
+  }
+  return undefined;
+}
+
 async function checkBrokenLinks(
   links: { url: string; text: string }[]
 ): Promise<{ brokenLinks: BrokenLink[]; linksChecked: number }> {
@@ -157,6 +181,7 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
   const parsedUrl = new URL(options.url);
   const clientName = options.clientName?.trim() || parsedUrl.hostname;
   const siteRootDomain = getRootDomain(parsedUrl.hostname);
+  const regionMismatchWarning = detectDomainRegionMismatch(parsedUrl.hostname, regionCode);
 
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
@@ -450,6 +475,7 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
       finalUrl,
       clientName,
       region,
+      regionMismatchWarning,
       scannedAt: new Date().toISOString(),
       loadTimeMs,
       httpStatus,
