@@ -10,11 +10,43 @@ import {
   PageCrawlSummary,
   PreConsentCookie,
   PreConsentTracker,
+  RegionCode,
+  RegionProfile,
   ScanOptions,
   ScanResult,
   SecurityHeaderChecks,
   SeoAndMetaChecks,
 } from './types';
+
+export const REGION_PROFILES: Record<RegionCode, RegionProfile> = {
+  EU: {
+    code: 'EU',
+    name: 'European Union (EU)',
+    accessibilityStandard: 'EAA / EN 301 549 (WCAG 2.1 Level AA)',
+    axeTags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    privacyStandard: 'ePrivacy Directive (2002/58/EC) & GDPR',
+    securityStandard: 'CRA / NIS2 / GDPR Art. 32 Baseline',
+    manualPrivacyLabel: 'GDPR & ePrivacy (Consent / Legal Pages / DPIA)',
+  },
+  UK: {
+    code: 'UK',
+    name: 'United Kingdom (UK)',
+    accessibilityStandard: 'UK Equality Act 2010 / PSBAR (WCAG 2.2 Level AA)',
+    axeTags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    privacyStandard: 'UK GDPR & PECR (Pre-Consent Cookies & Trackers)',
+    securityStandard: 'UK GDPR Art. 32 / NCSC Cyber Essentials Baseline',
+    manualPrivacyLabel: 'UK GDPR & PECR (ICO Consent / Privacy Notice)',
+  },
+  US: {
+    code: 'US',
+    name: 'United States (US)',
+    accessibilityStandard: 'ADA Title III & Section 508 (WCAG 2.1 Level AA)',
+    axeTags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    privacyStandard: 'CCPA / CPRA (Third-Party Trackers & Opt-Out)',
+    securityStandard: 'FTC Safeguards / OWASP Security Headers Baseline',
+    manualPrivacyLabel: 'CCPA / CPRA (Do Not Sell / Privacy Policy Review)',
+  },
+};
 
 const TRACKER_PATTERNS: { pattern: RegExp; category: PreConsentTracker['category'] }[] = [
   { pattern: /google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com/i, category: 'Analytics / Ads' },
@@ -119,6 +151,9 @@ function computeScore(params: {
 
 export async function runScan(options: ScanOptions): Promise<ScanResult> {
   const timeoutMs = options.timeoutMs ?? 30000;
+  const regionCode: RegionCode =
+    options.region === 'UK' || options.region === 'US' ? options.region : 'EU';
+  const region = REGION_PROFILES[regionCode];
   const parsedUrl = new URL(options.url);
   const clientName = options.clientName?.trim() || parsedUrl.hostname;
   const siteRootDomain = getRootDomain(parsedUrl.hostname);
@@ -228,9 +263,9 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
       thirdPartyTrackers: Array.from(trackerMap.values()),
     };
 
-    // 3. Run axe-core for EU Accessibility Act (EN 301 549 / WCAG 2.1 AA)
+    // 3. Run axe-core with regional WCAG tags (e.g., WCAG 2.2 AA for UK, WCAG 2.1 AA for EU/US)
     const axeResults = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .withTags(region.axeTags)
       .analyze();
 
     const byImpact = { critical: 0, serious: 0, moderate: 0, minor: 0 };
@@ -356,7 +391,7 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
             timeout: timeoutMs,
           });
           const subAxe = await new AxeBuilder({ page: subPage })
-            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+            .withTags(region.axeTags)
             .analyze();
 
           pagesScanned.push({
@@ -414,13 +449,14 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
       url: options.url,
       finalUrl,
       clientName,
+      region,
       scannedAt: new Date().toISOString(),
       loadTimeMs,
       httpStatus,
       score,
       status,
       accessibility: {
-        standard: 'EAA / EN 301 549 (WCAG 2.1 Level AA)',
+        standard: region.accessibilityStandard,
         violationCount: violations.length,
         byImpact,
         violations,

@@ -1,6 +1,7 @@
 import * as http from 'http';
 import { runScan } from './scanner';
 import { generateHtmlReport } from './report';
+import { RegionCode } from './types';
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -42,11 +43,11 @@ const LANDING_HTML = `<!DOCTYPE html>
 <body>
   <header>
     <div class="logo">Klara<span>QA</span></div>
-    <div class="badge">Local Studio &bull; v0.1.0 &bull; EAA / WCAG 2.1 AA</div>
+    <div class="badge">Local Studio &bull; v0.1.0 &bull; EU / UK / US</div>
   </header>
   <main>
-    <h1>Pre-Launch QA &amp; EU Accessibility Scanner</h1>
-    <p class="subtitle">Run an automated EN 301 549 / WCAG 2.1 AA, runtime error, network, and desktop/mobile visual audit — and generate a client-ready sign-off report.</p>
+    <h1>Pre-Launch QA &amp; Compliance Scanner</h1>
+    <p class="subtitle">Select your target market (EU, UK, or US) to run an automated accessibility, privacy/cookie, security header, runtime, and desktop/mobile visual audit.</p>
 
     <form id="scanForm" class="card" aria-label="Website scan form">
       <div class="field">
@@ -56,6 +57,14 @@ const LANDING_HTML = `<!DOCTYPE html>
       <div class="field">
         <label for="clientInput">Client / Project Name (optional)</label>
         <input id="clientInput" name="clientName" type="text" placeholder="e.g. Acme GmbH" />
+      </div>
+      <div class="field">
+        <label for="regionInput">Target Region / Compliance Rules</label>
+        <select id="regionInput" name="region">
+          <option value="EU" selected>EU — EAA (EN 301 549 / WCAG 2.1 AA), GDPR, ePrivacy &amp; CRA</option>
+          <option value="UK">UK — Equality Act / PSBAR (WCAG 2.2 AA), UK GDPR &amp; PECR</option>
+          <option value="US">US — ADA Title III / Section 508 (WCAG 2.1 AA) &amp; CCPA/CPRA</option>
+        </select>
       </div>
       <div class="field">
         <label for="maxPagesInput">Pages to Scan</label>
@@ -97,6 +106,7 @@ const LANDING_HTML = `<!DOCTYPE html>
       e.preventDefault();
       const url = document.getElementById('urlInput').value.trim();
       const clientName = document.getElementById('clientInput').value.trim();
+      const region = document.getElementById('regionInput').value;
       const maxPages = Number(document.getElementById('maxPagesInput').value) || 1;
 
       scanBtn.disabled = true;
@@ -109,7 +119,7 @@ const LANDING_HTML = `<!DOCTYPE html>
         const res = await fetch('/api/scan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url, clientName, maxPages })
+          body: JSON.stringify({ url, clientName, region, maxPages })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Scan failed');
@@ -163,16 +173,18 @@ const server = http.createServer(async (req, res) => {
     });
     req.on('end', async () => {
       try {
-        const parsed = JSON.parse(body || '{}') as { url?: string; clientName?: string; maxPages?: number };
+        const parsed = JSON.parse(body || '{}') as { url?: string; clientName?: string; region?: string; maxPages?: number };
         if (!parsed.url) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Missing required field: url' }));
           return;
         }
         const normalizedUrl = /^https?:\/\//i.test(parsed.url) ? parsed.url : `https://${parsed.url}`;
+        const reg = parsed.region === 'UK' || parsed.region === 'US' ? (parsed.region as RegionCode) : 'EU';
         const result = await runScan({
           url: normalizedUrl,
           clientName: parsed.clientName,
+          region: reg,
           maxPages: parsed.maxPages,
         });
         const html = generateHtmlReport(result);

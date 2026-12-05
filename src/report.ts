@@ -56,7 +56,7 @@ export function generateHtmlReport(result: ScanResult): string {
             </div>
             <p class="violation-desc">${escapeHtml(v.description)}</p>
             <div class="violation-meta">
-              <span><strong>Regulation:</strong> EAA / EN 301 549 / WCAG 2.1 AA</span> &bull;
+              <span><strong>Regulation:</strong> ${escapeHtml(result.region.accessibilityStandard)}</span> &bull;
               <span><strong>Owner:</strong> Frontend / QA</span>
             </div>
             <div class="violation-nodes">
@@ -157,7 +157,7 @@ export function generateHtmlReport(result: ScanResult): string {
     { label: 'Referrer-Policy', ok: secHeaders.hasReferrerPolicy },
   ];
   const securityHeadersHtml = `<table class="data-table">
-    <thead><tr><th>Security Control (CRA / GDPR Art. 32 Baseline)</th><th>Status</th></tr></thead>
+    <thead><tr><th>Security Control (${escapeHtml(result.region.securityStandard)})</th><th>Status</th></tr></thead>
     <tbody>
       ${secHeaderRows
         .map(
@@ -178,14 +178,14 @@ export function generateHtmlReport(result: ScanResult): string {
     {
       req: 'REQ-A11Y-001',
       tc: 'TC-A11Y-001',
-      standard: 'EAA / EN 301 549 / WCAG 2.1 AA',
+      standard: result.region.accessibilityStandard,
       status: result.accessibility.violationCount === 0 ? 'PASS' : 'FAIL',
       evidence: `${result.accessibility.violationCount} automated violation(s) (${result.accessibility.byImpact.critical} critical, ${result.accessibility.byImpact.serious} serious)`,
     },
     {
       req: 'REQ-SEC-001',
       tc: 'TC-QA-001',
-      standard: 'Runtime Stability (NIS2 / CRA baseline)',
+      standard: `Runtime Stability (${result.region.code} Baseline)`,
       status: runtimeErrors.length === 0 ? 'PASS' : 'FAIL',
       evidence: `${result.pageErrors.length} uncaught exception(s), ${result.consoleErrors.length} console error(s)`,
     },
@@ -213,7 +213,7 @@ export function generateHtmlReport(result: ScanResult): string {
     {
       req: 'REQ-EPRV-001',
       tc: 'TC-EPRV-001',
-      standard: 'ePrivacy Pre-Consent Cookies & Trackers',
+      standard: result.region.privacyStandard,
       status:
         result.ePrivacy.thirdPartyTrackers.length > 0
           ? 'FAIL'
@@ -232,14 +232,14 @@ export function generateHtmlReport(result: ScanResult): string {
     {
       req: 'REQ-SEC-001',
       tc: 'TC-SEC-002',
-      standard: 'CRA / GDPR Art. 32 (HTTPS & Security Headers)',
+      standard: `${result.region.securityStandard} (HTTPS & Headers)`,
       status: !secHeaders.isHttps || secHeaders.missingHeaders.length > 0 ? 'FAIL' : 'PASS',
       evidence: `HTTPS=${secHeaders.isHttps ? 'yes' : 'no'}, ${secHeaders.missingHeaders.length} missing header(s)`,
     },
     {
       req: 'REQ-GDPR-001',
-      tc: 'MANUAL-GDPR',
-      standard: 'GDPR & ePrivacy (Consent / Legal Pages)',
+      tc: 'MANUAL-PRIVACY',
+      standard: result.region.manualPrivacyLabel,
       status: 'NEEDS HUMAN REVIEW',
       evidence: 'Requires legal/human verification (never guessed by automation)',
     },
@@ -353,7 +353,7 @@ export function generateHtmlReport(result: ScanResult): string {
   <div class="container">
     <div class="header">
       <div>
-        <div class="brand">KlaraQA &bull; Pre-Launch QA &amp; EAA Compliance Sign-Off</div>
+        <div class="brand">KlaraQA &bull; Pre-Launch QA &amp; ${escapeHtml(result.region.name)} Compliance Sign-Off</div>
         <h1>${escapeHtml(result.clientName)}</h1>
         <div class="header-meta">
           URL: ${escapeHtml(result.finalUrl)} &bull; HTTP ${result.httpStatus ?? 'N/A'} &bull; Load: ${result.loadTimeMs}ms &bull; Scanned: ${escapeHtml(result.scannedAt)}
@@ -393,7 +393,7 @@ export function generateHtmlReport(result: ScanResult): string {
       ${traceabilityHtml}
       ${multiPageHtml}
 
-      <h2>2. EU Accessibility Act (EN 301 549 / WCAG 2.1 AA) Findings</h2>
+      <h2>2. Accessibility Findings (${escapeHtml(result.region.accessibilityStandard)})</h2>
       ${violationsHtml}
 
       <h2>3. Runtime &amp; Console Errors</h2>
@@ -405,10 +405,10 @@ export function generateHtmlReport(result: ScanResult): string {
       <h2>5. Broken Hyperlinks (${result.linksChecked} Checked)</h2>
       ${brokenLinksHtml}
 
-      <h2>6. ePrivacy Pre-Consent Cookies &amp; Third-Party Trackers</h2>
+      <h2>6. Privacy &amp; Pre-Consent Trackers (${escapeHtml(result.region.privacyStandard)})</h2>
       ${ePrivacyHtml}
 
-      <h2>7. Security Headers &amp; TLS Baseline (CRA / GDPR Art. 32)</h2>
+      <h2>7. Security Headers &amp; TLS Baseline (${escapeHtml(result.region.securityStandard)})</h2>
       ${securityHeadersHtml}
 
       <h2>8. Launch Essentials (SEO &amp; Mobile Meta)</h2>

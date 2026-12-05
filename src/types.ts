@@ -1,5 +1,17 @@
 export type ImpactLevel = 'critical' | 'serious' | 'moderate' | 'minor' | 'unknown';
 
+export type RegionCode = 'EU' | 'UK' | 'US';
+
+export interface RegionProfile {
+  code: RegionCode;
+  name: string;
+  accessibilityStandard: string;
+  axeTags: string[];
+  privacyStandard: string;
+  securityStandard: string;
+  manualPrivacyLabel: string;
+}
+
 export interface AccessibilityViolation {
   id: string;
   impact: ImpactLevel;
@@ -72,6 +84,7 @@ export interface SeoAndMetaChecks {
 export interface ScanOptions {
   url: string;
   clientName?: string;
+  region?: RegionCode;
   timeoutMs?: number;
   maxPages?: number;
 }
@@ -88,6 +101,7 @@ export interface ScanResult {
   url: string;
   finalUrl: string;
   clientName: string;
+  region: RegionProfile;
   scannedAt: string;
   loadTimeMs: number;
   httpStatus: number | null;

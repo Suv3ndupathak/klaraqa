@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { runScan } from './scanner';
 import { generateHtmlReport } from './report';
+import { RegionCode } from './types';
 
 const program = new Command();
 
@@ -17,17 +18,21 @@ program
   .description('Scan a URL and generate a QA & EAA Compliance Sign-Off Report')
   .option('-o, --out <path>', 'Output HTML report file path', 'reports/klaraqa-report.html')
   .option('-c, --client <name>', 'Client or project name shown on the report')
+  .option('-r, --region <EU|UK|US>', 'Target compliance region (EU, UK, or US)', 'EU')
   .option('--json', 'Also save raw JSON results alongside the HTML report', false)
   .option('-p, --max-pages <n>', 'Maximum internal pages to crawl (1-5)', '1')
   .option('-t, --timeout <ms>', 'Navigation timeout in milliseconds', '30000')
-  .action(async (url: string, opts: { out: string; client?: string; json: boolean; maxPages: string; timeout: string }) => {
+  .action(async (url: string, opts: { out: string; client?: string; region: string; json: boolean; maxPages: string; timeout: string }) => {
     try {
       const normalizedUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
-      console.log(`\n[KlaraQA] Scanning ${normalizedUrl}...`);
+      const regionUpper = opts.region.toUpperCase();
+      const region: RegionCode = regionUpper === 'UK' || regionUpper === 'US' ? regionUpper : 'EU';
+      console.log(`\n[KlaraQA] Scanning ${normalizedUrl} (Region: ${region})...`);
 
       const result = await runScan({
         url: normalizedUrl,
         clientName: opts.client,
+        region,
         maxPages: Number(opts.maxPages) || 1,
         timeoutMs: Number(opts.timeout) || 30000,
       });
