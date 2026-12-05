@@ -79,7 +79,7 @@ function detectDomainRegionMismatch(hostname: string, selected: RegionCode): str
   }
 
   if (detected && detected !== selected) {
-    return `Domain "${hostname}" appears to be ${detected}-specific, while the selected compliance profile is ${selected}. Cross-border scans are valid when targeting ${selected} users, but verify the selected profile matches your target audience. Note: geo-targeted cookie banners may also behave differently from a local IP.`;
+    return `Domain "${hostname}" appears to be ${detected}-specific, while the selected compliance profile is ${selected}. Cross-border scans are valid when targeting ${selected} users, but verify the selected profile matches your target audience. Note: geo-targeted cookie banners may vary depending on visitor region.`;
   }
   return undefined;
 }
