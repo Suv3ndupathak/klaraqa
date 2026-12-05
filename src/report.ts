@@ -147,6 +147,27 @@ export function generateHtmlReport(result: ScanResult): string {
             : ''
         }`;
 
+  const secHeaders = result.securityHeaders;
+  const secHeaderRows = [
+    { label: 'HTTPS / TLS Transport', ok: secHeaders.isHttps },
+    { label: 'Strict-Transport-Security (HSTS)', ok: secHeaders.hasHsts },
+    { label: 'Content-Security-Policy (CSP)', ok: secHeaders.hasCsp },
+    { label: 'X-Content-Type-Options', ok: secHeaders.hasXContentTypeOptions },
+    { label: 'Clickjacking Protection (X-Frame-Options / CSP frame-ancestors)', ok: secHeaders.hasClickjackingProtection },
+    { label: 'Referrer-Policy', ok: secHeaders.hasReferrerPolicy },
+  ];
+  const securityHeadersHtml = `<table class="data-table">
+    <thead><tr><th>Security Control (CRA / GDPR Art. 32 Baseline)</th><th>Status</th></tr></thead>
+    <tbody>
+      ${secHeaderRows
+        .map(
+          (r) =>
+            `<tr><td>${escapeHtml(r.label)}</td><td><span class="badge ${r.ok ? 'badge-pass' : 'badge-serious'}">${r.ok ? 'PRESENT' : 'MISSING'}</span></td></tr>`
+        )
+        .join('')}
+    </tbody>
+  </table>`;
+
   const metaAllPass =
     result.seoMeta.hasTitle &&
     result.seoMeta.hasMetaDescription &&
@@ -207,6 +228,13 @@ export function generateHtmlReport(result: ScanResult): string {
       standard: 'Document Language & Mobile Viewport',
       status: metaAllPass ? 'PASS' : 'FAIL',
       evidence: `lang="${result.seoMeta.htmlLang || 'missing'}", viewport=${result.seoMeta.hasViewportMeta ? 'present' : 'missing'}`,
+    },
+    {
+      req: 'REQ-SEC-001',
+      tc: 'TC-SEC-002',
+      standard: 'CRA / GDPR Art. 32 (HTTPS & Security Headers)',
+      status: !secHeaders.isHttps || secHeaders.missingHeaders.length > 0 ? 'FAIL' : 'PASS',
+      evidence: `HTTPS=${secHeaders.isHttps ? 'yes' : 'no'}, ${secHeaders.missingHeaders.length} missing header(s)`,
     },
     {
       req: 'REQ-GDPR-001',
@@ -363,7 +391,10 @@ export function generateHtmlReport(result: ScanResult): string {
       <h2>6. ePrivacy Pre-Consent Cookies &amp; Third-Party Trackers</h2>
       ${ePrivacyHtml}
 
-      <h2>7. Launch Essentials (SEO &amp; Mobile Meta)</h2>
+      <h2>7. Security Headers &amp; TLS Baseline (CRA / GDPR Art. 32)</h2>
+      ${securityHeadersHtml}
+
+      <h2>8. Launch Essentials (SEO &amp; Mobile Meta)</h2>
       <div class="meta-grid">
         <div class="meta-item"><strong>Title Tag:</strong> ${result.seoMeta.hasTitle ? escapeHtml(result.seoMeta.title) : 'Missing'}</div>
         <div class="meta-item"><strong>Meta Description:</strong> ${result.seoMeta.hasMetaDescription ? 'Present' : 'Missing'}</div>
@@ -371,7 +402,7 @@ export function generateHtmlReport(result: ScanResult): string {
         <div class="meta-item"><strong>Mobile Viewport Meta:</strong> ${result.seoMeta.hasViewportMeta ? 'Present' : 'Missing'}</div>
       </div>
 
-      <h2>8. Visual Verification (Desktop &amp; Mobile)</h2>
+      <h2>9. Visual Verification (Desktop &amp; Mobile)</h2>
       <div class="screenshots">
         <div class="shot-box">
           <div class="shot-title">Desktop (1440 &times; 900)</div>
@@ -383,7 +414,7 @@ export function generateHtmlReport(result: ScanResult): string {
         </div>
       </div>
 
-      <h2>9. Formal Sign-Off</h2>
+      <h2>10. Formal Sign-Off</h2>
       <div class="signoff-box">
         <div class="signoff-field"><strong>Disposition</strong>${disposition}</div>
         <div class="signoff-field"><strong>Approver</strong>_______________________</div>

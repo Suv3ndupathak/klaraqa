@@ -11,6 +11,7 @@ import {
   PreConsentTracker,
   ScanOptions,
   ScanResult,
+  SecurityHeaderChecks,
   SeoAndMetaChecks,
 } from './types';
 
@@ -73,6 +74,8 @@ function computeScore(params: {
   brokenImages: number;
   brokenLinks: number;
   preConsentTrackers: number;
+  missingSecurityHeaders: number;
+  isHttps: boolean;
   seoMeta: SeoAndMetaChecks;
 }): { score: number; status: 'PASS' | 'NEEDS_ATTENTION' | 'FAIL' } {
   let score = 100;
@@ -87,6 +90,8 @@ function computeScore(params: {
   score -= params.brokenImages * 4;
   score -= params.brokenLinks * 4;
   score -= Math.min(params.preConsentTrackers * 5, 15);
+  if (!params.isHttps) score -= 15;
+  score -= Math.min(params.missingSecurityHeaders * 2, 10);
 
   if (!params.seoMeta.hasTitle) score -= 5;
   if (!params.seoMeta.hasMetaDescription) score -= 3;
@@ -177,6 +182,34 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
     const loadTimeMs = Date.now() - startTime;
     const finalUrl = page.url();
     const httpStatus = response ? response.status() : null;
+
+    // 1b. Security Headers & HTTPS baseline (TC-SEC-002 — CRA / GDPR Art. 32)
+    const headers = response ? response.headers() : {};
+    const isHttps = finalUrl.startsWith('https://');
+    const hasHsts = Boolean(headers['strict-transport-security']);
+    const cspVal = headers['content-security-policy'] || '';
+    const hasCsp = cspVal.length > 0;
+    const hasXContentTypeOptions = Boolean(headers['x-content-type-options']);
+    const hasClickjackingProtection =
+      Boolean(headers['x-frame-options']) || /frame-ancestors/i.test(cspVal);
+    const hasReferrerPolicy = Boolean(headers['referrer-policy']);
+
+    const missingHeaders: string[] = [];
+    if (!hasHsts) missingHeaders.push('Strict-Transport-Security (HSTS)');
+    if (!hasCsp) missingHeaders.push('Content-Security-Policy (CSP)');
+    if (!hasXContentTypeOptions) missingHeaders.push('X-Content-Type-Options');
+    if (!hasClickjackingProtection) missingHeaders.push('X-Frame-Options / CSP frame-ancestors');
+    if (!hasReferrerPolicy) missingHeaders.push('Referrer-Policy');
+
+    const securityHeaders: SecurityHeaderChecks = {
+      isHttps,
+      hasHsts,
+      hasCsp,
+      hasXContentTypeOptions,
+      hasClickjackingProtection,
+      hasReferrerPolicy,
+      missingHeaders,
+    };
 
     // 2. ePrivacy check: cookies set BEFORE any user consent click
     const rawCookies = await desktopContext.cookies();
@@ -287,6 +320,8 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
       brokenImages: brokenImages.length,
       brokenLinks: brokenLinks.length,
       preConsentTrackers: ePrivacy.thirdPartyTrackers.length,
+      missingSecurityHeaders: securityHeaders.missingHeaders.length,
+      isHttps: securityHeaders.isHttps,
       seoMeta,
     });
 
@@ -312,6 +347,7 @@ export async function runScan(options: ScanOptions): Promise<ScanResult> {
       brokenLinks,
       linksChecked,
       ePrivacy,
+      securityHeaders,
       seoMeta,
       screenshots: {
         desktopBase64,

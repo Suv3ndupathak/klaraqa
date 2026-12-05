@@ -21,7 +21,8 @@
       { "id": "TC-QA-003", "requirementId": "REQ-A11Y-002", "standard": "Asset Integrity", "description": "Broken image detection" },
       { "id": "TC-QA-004", "requirementId": "REQ-SEC-001", "standard": "Link Integrity", "description": "Broken hyperlink (4xx/5xx) detection on page" },
       { "id": "TC-SEO-001", "requirementId": "REQ-A11Y-002", "standard": "Launch & Mobile Meta", "description": "Title, meta description, html lang, and viewport check" },
-      { "id": "TC-EPRV-001", "requirementId": "REQ-EPRV-001", "standard": "ePrivacy Directive (2002/58/EC)", "description": "Pre-consent cookie and third-party tracker/CDN font detection" }
+      { "id": "TC-EPRV-001", "requirementId": "REQ-EPRV-001", "standard": "ePrivacy Directive (2002/58/EC)", "description": "Pre-consent cookie and third-party tracker/CDN font detection" },
+      { "id": "TC-SEC-002", "requirementId": "REQ-SEC-001", "standard": "CRA / GDPR Art. 32 Baseline", "description": "HTTPS enforcement and HTTP security headers (HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy)" }
     ]
   },
   "retired": []

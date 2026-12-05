@@ -49,6 +49,16 @@ export interface EPrivacyChecks {
   thirdPartyTrackers: PreConsentTracker[];
 }
 
+export interface SecurityHeaderChecks {
+  isHttps: boolean;
+  hasHsts: boolean;
+  hasCsp: boolean;
+  hasXContentTypeOptions: boolean;
+  hasClickjackingProtection: boolean;
+  hasReferrerPolicy: boolean;
+  missingHeaders: string[];
+}
+
 export interface SeoAndMetaChecks {
   title: string;
   hasTitle: boolean;
@@ -87,6 +97,7 @@ export interface ScanResult {
   brokenLinks: BrokenLink[];
   linksChecked: number;
   ePrivacy: EPrivacyChecks;
+  securityHeaders: SecurityHeaderChecks;
   seoMeta: SeoAndMetaChecks;
   screenshots: {
     desktopBase64: string;
