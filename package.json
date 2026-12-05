@@ -1,0 +1,43 @@
+{
+  "name": "klaraqa",
+  "version": "0.1.0",
+  "description": "Automated QA & EU Accessibility (EAA / WCAG 2.1 AA) pre-launch scanner and client sign-off report generator powered by Playwright.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "klaraqa": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/cli.ts",
+    "scan": "tsx src/cli.ts scan",
+    "lint": "tsc --noEmit"
+  },
+  "keywords": [
+    "qa",
+    "playwright",
+    "accessibility",
+    "eaa",
+    "wcag",
+    "a11y",
+    "testing",
+    "audit",
+    "agency"
+  ],
+  "author": "Suvendu Pathak",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Suv3ndupathak/klaraqa.git"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "^4.10.1",
+    "commander": "^12.1.0",
+    "playwright": "^1.49.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
